@@ -1,0 +1,142 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+)
+
+type BroadcastMessage struct {
+	RoomID  string
+	Message []byte
+}
+
+type Hub struct {
+	rooms      map[string]*Room
+	register   chan *Client
+	unregister chan *Client
+	broadcast  chan BroadcastMessage
+}
+
+func NewHub() *Hub {
+	return &Hub{
+		rooms:      make(map[string]*Room),
+		register:   make(chan *Client),
+		unregister: make(chan *Client),
+		broadcast:  make(chan BroadcastMessage),
+	}
+}
+
+func (h *Hub) Run() {
+	for {
+		select {
+		case client := <-h.register:
+			room, exists := h.rooms[client.roomID]
+
+			if !exists {
+				room = NewRoom(client.roomID)
+				h.rooms[client.roomID] = room
+			}
+
+			room.clients[client] = true
+
+			joinedMessage := OutgoingMessage{
+				Type:     "user_joined",
+				Username: client.username,
+			}
+
+			payload, err := json.Marshal(joinedMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
+			usersMessage := OutgoingMessage{
+				Type:  "users",
+				Users: getRoomUsers(room),
+			}
+
+			payload, err = json.Marshal(usersMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
+		case client := <-h.unregister:
+			room, exists := h.rooms[client.roomID]
+			if !exists {
+				continue
+			}
+
+			if _, ok := room.clients[client]; !ok {
+				continue
+			}
+
+			delete(room.clients, client)
+			close(client.send)
+
+			leftMessage := OutgoingMessage{
+				Type:     "user_left",
+				Username: client.username,
+			}
+
+			payload, err := json.Marshal(leftMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
+			if len(room.clients) == 0 {
+				delete(h.rooms, client.roomID)
+				continue
+			}
+
+			usersMessage := OutgoingMessage{
+				Type:  "users",
+				Users: getRoomUsers(room),
+			}
+
+			payload, err = json.Marshal(usersMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
+		case broadcast := <-h.broadcast:
+			room, exists := h.rooms[broadcast.RoomID]
+			if !exists {
+				continue
+			}
+
+			for client := range room.clients {
+				select {
+				case client.send <- broadcast.Message:
+
+				default:
+					close(client.send)
+					delete(room.clients, client)
+
+					log.Println(
+						"client removed because send buffer is full",
+					)
+				}
+			}
+		}
+	}
+}
+
+func getRoomUsers(room *Room) []string {
+	users := make([]string, 0, len(room.clients))
+
+	for client := range room.clients {
+		users = append(users, client.username)
+	}
+
+	return users
+}
+
+func broadcastToRoom(room *Room, payload []byte) {
+	for client := range room.clients {
+		select {
+		case client.send <- payload:
+		default:
+			close(client.send)
+			delete(room.clients, client)
+		}
+	}
+}
