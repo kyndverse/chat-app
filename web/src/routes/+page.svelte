@@ -4,9 +4,18 @@
 	type ChatMessage = {
 		type: 'message' | 'user_joined' | 'user_left' | 'users' | 'typing_start' | 'typing_stop';
 
+		id?: number;
 		username?: string;
 		content?: string;
 		users?: string[];
+		created_at?: string;
+	};
+
+	type StoredMessage = {
+		id: number;
+		username: string;
+		content: string;
+		created_at: string;
 	};
 
 	let username = $state('');
@@ -23,6 +32,10 @@
 	let typing = false;
 	let typingTimeout: ReturnType<typeof setTimeout> | null = null;
 
+	let historyLoaded = false;
+
+	let pendingEvents: ChatMessage[] = [];
+
 	const connect = () => {
 		const cleanUsername = username.trim();
 		const cleanRoom = room.trim();
@@ -33,8 +46,33 @@
 			`ws://localhost:8080/ws?room=${encodeURIComponent(cleanRoom)}&username=${encodeURIComponent(cleanUsername)}`
 		);
 
-		socket.onopen = () => {
+		socket.onopen = async () => {
 			connected = true;
+
+			messages = [];
+			pendingEvents = [];
+			historyLoaded = false;
+
+			try {
+				const history = await loadHistory(cleanRoom);
+
+				const historyIDs = new Set(
+					history.filter((message) => message.id).map((message) => message.id)
+				);
+
+				const uniquePendingEvents = pendingEvents.filter(
+					(event) => !event.id || !historyIDs.has(event.id)
+				);
+
+				messages = [...history, ...uniquePendingEvents];
+			} catch (error) {
+				console.error('failed to load message history:', error);
+
+				messages = [...pendingEvents];
+			} finally {
+				pendingEvents = [];
+				historyLoaded = true;
+			}
 		};
 
 		socket.onmessage = (event) => {
@@ -60,27 +98,14 @@
 						typingUsers = typingUsers.filter((user) => user !== message.username);
 					}
 					return;
-
-				case 'message':
-					if (message.username) {
-						typingUsers = typingUsers.filter((user) => user !== message.username);
-					}
-
-					messages.push(message);
-					return;
-
-				case 'user_joined':
-					messages.push(message);
-					return;
-
-				case 'user_left':
-					if (message.username) {
-						typingUsers = typingUsers.filter((user) => user !== message.username);
-					}
-
-					messages.push(message);
-					return;
 			}
+
+			if (!historyLoaded) {
+				pendingEvents.push(message);
+				return;
+			}
+
+			messages.push(message);
 		};
 
 		socket.onclose = () => {
@@ -89,6 +114,9 @@
 
 			onlineUsers = [];
 			typingUsers = [];
+
+			historyLoaded = false;
+			pendingEvents = [];
 
 			if (typingTimeout) {
 				clearTimeout(typingTimeout);
@@ -101,6 +129,26 @@
 		socket.onerror = (error) => {
 			console.error('websocket error:', error);
 		};
+	};
+
+	const loadHistory = async (roomName: string): Promise<ChatMessage[]> => {
+		const response = await fetch(
+			`http://localhost:8080/api/rooms/${encodeURIComponent(roomName)}/messages?limit=50`
+		);
+
+		if (!response.ok) {
+			throw new Error(`Failed to load history: ${response.status}`);
+		}
+
+		const storedMessages: StoredMessage[] = await response.json();
+
+		return storedMessages.map((message) => ({
+			type: 'message',
+			id: message.id,
+			username: message.username,
+			content: message.content,
+			created_at: message.created_at
+		}));
 	};
 
 	const sendSocketEvent = (type: string) => {
@@ -297,6 +345,19 @@
 											<p class="text-sm wrap-break-word">
 												{message.content}
 											</p>
+
+											{#if message.created_at}
+												<p
+													class={`mt-1 text-right text-[10px] ${
+														message.username === username ? 'text-gray-400' : 'text-gray-500'
+													}`}
+												>
+													{new Date(message.created_at).toLocaleTimeString([], {
+														hour: '2-digit',
+														minute: '2-digit'
+													})}
+												</p>
+											{/if}
 										</div>
 									</div>
 								{:else if message.type === 'user_joined'}

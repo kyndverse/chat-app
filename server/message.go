@@ -1,13 +1,17 @@
 package main
 
+import "time"
+
 type IncomingMessage struct {
 	Type    string `json:"type"`
 	Content string `json:"content"`
 }
 
 type OutgoingMessage struct {
-	Type     string   `json:"type"`
-	Username string   `json:"username"`
-	Content  string   `json:"content,omitempty"`
-	Users    []string `json:"users,omitempty"`
+	Type      string    `json:"type"`
+	ID        int64     `json:"id,omitempty"`
+	Username  string    `json:"username"`
+	Content   string    `json:"content,omitempty"`
+	Users     []string  `json:"users,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
 }

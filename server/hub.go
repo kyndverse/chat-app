@@ -30,11 +30,11 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.register:
-			room, exists := h.rooms[client.roomID]
+			room, exists := h.rooms[client.roomName]
 
 			if !exists {
-				room = NewRoom(client.roomID)
-				h.rooms[client.roomID] = room
+				room = NewRoom(client.roomName)
+				h.rooms[client.roomName] = room
 			}
 
 			room.clients[client] = true
@@ -60,7 +60,7 @@ func (h *Hub) Run() {
 			}
 
 		case client := <-h.unregister:
-			room, exists := h.rooms[client.roomID]
+			room, exists := h.rooms[client.roomName]
 			if !exists {
 				continue
 			}
@@ -83,7 +83,7 @@ func (h *Hub) Run() {
 			}
 
 			if len(room.clients) == 0 {
-				delete(h.rooms, client.roomID)
+				delete(h.rooms, client.roomName)
 				continue
 			}
 

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
+	"strings"
 
 	"github.com/gorilla/websocket"
+	"github.com/kyndverse/chat-api/internal/repository"
 )
 
 type Client struct {
@@ -13,7 +16,11 @@ type Client struct {
 	send chan []byte
 
 	username string
-	roomID   string
+
+	roomName string
+	roomID   int64
+
+	messageRepo *repository.MessageRepository
 }
 
 func (c *Client) ReadPump() {
@@ -33,23 +40,40 @@ func (c *Client) ReadPump() {
 
 		switch incoming.Type {
 		case "message":
-			if incoming.Content == "" {
+			content := strings.TrimSpace(incoming.Content)
+
+			if content == "" {
+				continue
+			}
+
+			storedMessage, err := c.messageRepo.CreateMessage(
+				context.Background(),
+				c.roomID,
+				c.username,
+				content,
+			)
+
+			if err != nil {
+				log.Println("failed to save message:", err)
 				continue
 			}
 
 			message := OutgoingMessage{
-				Type:     "message",
-				Username: c.username,
-				Content:  incoming.Content,
+				Type:      "message",
+				ID:        storedMessage.ID,
+				Username:  storedMessage.SenderUsername,
+				Content:   storedMessage.Content,
+				CreatedAt: storedMessage.CreatedAt,
 			}
 
 			payload, err := json.Marshal(message)
 			if err != nil {
+				log.Println("failed to marshal message:", err)
 				continue
 			}
 
 			c.hub.broadcast <- BroadcastMessage{
-				RoomID:  c.roomID,
+				RoomID:  c.roomName,
 				Message: payload,
 			}
 
@@ -65,7 +89,7 @@ func (c *Client) ReadPump() {
 			}
 
 			c.hub.broadcast <- BroadcastMessage{
-				RoomID:  c.roomID,
+				RoomID:  c.roomName,
 				Message: payload,
 			}
 
@@ -81,7 +105,7 @@ func (c *Client) ReadPump() {
 			}
 
 			c.hub.broadcast <- BroadcastMessage{
-				RoomID:  c.roomID,
+				RoomID:  c.roomName,
 				Message: payload,
 			}
 		}

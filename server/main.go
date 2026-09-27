@@ -1,10 +1,15 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 
 	"github.com/gorilla/websocket"
+	"github.com/kyndverse/chat-api/internal/config"
+	"github.com/kyndverse/chat-api/internal/handler"
+	"github.com/kyndverse/chat-api/internal/middleware"
+	"github.com/kyndverse/chat-api/internal/repository"
 )
 
 var upgrader = websocket.Upgrader{
@@ -13,11 +18,16 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
-func websocketHandler(hub *Hub, w http.ResponseWriter, r *http.Request) {
-	roomID := r.URL.Query().Get("room")
+func websocketHandler(
+	hub *Hub,
+	messageRepo *repository.MessageRepository,
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	roomName := r.URL.Query().Get("room")
 	username := r.URL.Query().Get("username")
 
-	if roomID == "" {
+	if roomName == "" {
 		http.Error(
 			w,
 			"room is required",
@@ -35,6 +45,23 @@ func websocketHandler(hub *Hub, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	roomID, err := messageRepo.EnsureRoom(
+		r.Context(),
+		roomName,
+	)
+
+	if err != nil {
+		log.Println("failed to ensure room:", err)
+
+		http.Error(
+			w,
+			"internal server error",
+			http.StatusInternalServerError,
+		)
+
+		return
+	}
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println("failed to upgrade connection:", err)
@@ -42,11 +69,13 @@ func websocketHandler(hub *Hub, w http.ResponseWriter, r *http.Request) {
 	}
 
 	client := &Client{
-		hub:      hub,
-		conn:     conn,
-		send:     make(chan []byte, 256),
-		roomID:   roomID,
-		username: username,
+		hub:         hub,
+		conn:        conn,
+		send:        make(chan []byte, 256),
+		username:    username,
+		roomName:    roomName,
+		roomID:      roomID,
+		messageRepo: messageRepo,
 	}
 
 	hub.register <- client
@@ -57,17 +86,40 @@ func websocketHandler(hub *Hub, w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	ctx := context.Background()
+
+	db, err := config.NewDatabase(ctx)
+	if err != nil {
+		log.Fatal("failed to connect database:", err)
+	}
+	defer db.Close()
+
 	hub := NewHub()
+	messageRepo := repository.NewMessageRepository(db)
+	messageHandler := handler.NewMessageHandler(messageRepo)
 
 	go hub.Run()
 
-	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		websocketHandler(hub, w, r)
-	})
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		websocketHandler(
+			hub,
+			messageRepo,
+			w,
+			r,
+		)
+	},
+	)
+
+	mux.HandleFunc(
+		"GET /api/rooms/{room}/messages",
+		messageHandler.ListMessages,
+	)
 
 	log.Println("server running on :8080")
 
-	if err := http.ListenAndServe(":8080", nil); err != nil {
+	if err := http.ListenAndServe(":8080", middleware.CORSMiddleware(mux)); err != nil {
 		log.Fatal(err)
 	}
 }
