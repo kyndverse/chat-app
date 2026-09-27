@@ -1,11 +1,6 @@
-package model
+package entity
 
 import "time"
-
-const (
-	SessionCookieName = "session_id"
-	SessionDuration   = 7 * 24 * time.Hour
-)
 
 type Session struct {
 	ID        int64

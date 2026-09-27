@@ -1,8 +1,7 @@
-package main
+package websocket
 
 type Room struct {
-	ID string
-
+	ID      string
 	clients map[*Client]bool
 }
 

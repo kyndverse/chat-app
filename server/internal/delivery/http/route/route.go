@@ -1,0 +1,45 @@
+package route
+
+import (
+	"net/http"
+
+	httpdelivery "github.com/kyndverse/chat-api/internal/delivery/http"
+	"github.com/kyndverse/chat-api/internal/delivery/http/middleware"
+	"github.com/kyndverse/chat-api/internal/usecase"
+)
+
+func NewRouter(
+	authController *httpdelivery.AuthController,
+	messageController *httpdelivery.MessageController,
+	webSocketHandler *httpdelivery.WebSocketHandler,
+	authUsecase *usecase.AuthUsecase,
+) http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/ws", webSocketHandler.HandleWebSocket)
+
+	mux.HandleFunc(
+		"GET /api/rooms/{room}/messages",
+		messageController.ListMessages,
+	)
+
+	mux.HandleFunc(
+		"POST /api/auth/register",
+		authController.Register,
+	)
+
+	mux.HandleFunc(
+		"POST /api/auth/login",
+		authController.Login,
+	)
+
+	mux.Handle(
+		"GET /api/auth/me",
+		middleware.AuthMiddleware(
+			authUsecase,
+			http.HandlerFunc(authController.Me),
+		),
+	)
+
+	return middleware.CORSMiddleware(mux)
+}

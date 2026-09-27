@@ -1,4 +1,4 @@
-package main
+package model
 
 import "time"
 
@@ -14,4 +14,11 @@ type OutgoingMessage struct {
 	Content   string    `json:"content,omitempty"`
 	Users     []string  `json:"users,omitempty"`
 	CreatedAt time.Time `json:"created_at,omitempty"`
+}
+
+type StoredMessage struct {
+	ID             int64     `json:"id"`
+	SenderUsername string    `json:"username"`
+	Content        string    `json:"content"`
+	CreatedAt      time.Time `json:"created_at"`
 }

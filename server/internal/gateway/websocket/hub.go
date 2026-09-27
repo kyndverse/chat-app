@@ -1,8 +1,11 @@
-package main
+package websocket
 
 import (
 	"encoding/json"
 	"log"
+
+	"github.com/gorilla/websocket"
+	"github.com/kyndverse/chat-api/internal/model"
 )
 
 type BroadcastMessage struct {
@@ -39,7 +42,7 @@ func (h *Hub) Run() {
 
 			room.clients[client] = true
 
-			joinedMessage := OutgoingMessage{
+			joinedMessage := model.OutgoingMessage{
 				Type:     "user_joined",
 				Username: client.username,
 			}
@@ -49,7 +52,7 @@ func (h *Hub) Run() {
 				broadcastToRoom(room, payload)
 			}
 
-			usersMessage := OutgoingMessage{
+			usersMessage := model.OutgoingMessage{
 				Type:  "users",
 				Users: getRoomUsers(room),
 			}
@@ -72,7 +75,7 @@ func (h *Hub) Run() {
 			delete(room.clients, client)
 			close(client.send)
 
-			leftMessage := OutgoingMessage{
+			leftMessage := model.OutgoingMessage{
 				Type:     "user_left",
 				Username: client.username,
 			}
@@ -87,7 +90,7 @@ func (h *Hub) Run() {
 				continue
 			}
 
-			usersMessage := OutgoingMessage{
+			usersMessage := model.OutgoingMessage{
 				Type:  "users",
 				Users: getRoomUsers(room),
 			}
@@ -118,6 +121,33 @@ func (h *Hub) Run() {
 			}
 		}
 	}
+}
+
+func (h *Hub) CreateClient(
+	conn *websocket.Conn,
+	send chan []byte,
+	username string,
+	roomName string,
+	roomID int64,
+	messageUsecase MessageUsecase,
+) *Client {
+	return &Client{
+		hub:            h,
+		conn:           conn,
+		send:           send,
+		username:       username,
+		roomName:       roomName,
+		roomID:         roomID,
+		messageUsecase: messageUsecase,
+	}
+}
+
+func (h *Hub) Broadcast(roomID string, payload []byte) {
+	h.broadcast <- BroadcastMessage{RoomID: roomID, Message: payload}
+}
+
+func (h *Hub) Register(client *Client) {
+	h.register <- client
 }
 
 func getRoomUsers(room *Room) []string {
