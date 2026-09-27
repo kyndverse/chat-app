@@ -9,24 +9,27 @@ import (
 	"github.com/kyndverse/chat-api/internal/config"
 	"github.com/kyndverse/chat-api/internal/handler"
 	"github.com/kyndverse/chat-api/internal/middleware"
+	"github.com/kyndverse/chat-api/internal/model"
 	"github.com/kyndverse/chat-api/internal/repository"
 	"github.com/kyndverse/chat-api/internal/service"
 )
 
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return true
+		origin := r.Header.Get("Origin")
+
+		return origin == "http://localhost:5173"
 	},
 }
 
 func websocketHandler(
 	hub *Hub,
 	messageRepo *repository.MessageRepository,
+	authService *service.AuthService,
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
 	roomName := r.URL.Query().Get("room")
-	username := r.URL.Query().Get("username")
 
 	if roomName == "" {
 		http.Error(
@@ -37,12 +40,23 @@ func websocketHandler(
 		return
 	}
 
-	if username == "" {
+	// Authenticate BEFORE WebSocket upgrade.
+	cookie, err := r.Cookie(
+		model.SessionCookieName,
+	)
+
+	user, err := authService.AuthenticateSession(
+		r.Context(),
+		cookie.Value,
+	)
+
+	if err != nil {
 		http.Error(
 			w,
-			"username is required",
-			http.StatusBadRequest,
+			"unauthorized",
+			http.StatusUnauthorized,
 		)
+
 		return
 	}
 
@@ -73,7 +87,7 @@ func websocketHandler(
 		hub:         hub,
 		conn:        conn,
 		send:        make(chan []byte, 256),
-		username:    username,
+		username:    user.Username,
 		roomName:    roomName,
 		roomID:      roomID,
 		messageRepo: messageRepo,
@@ -96,10 +110,12 @@ func main() {
 	defer db.Close()
 
 	messageRepo := repository.NewMessageRepository(db)
-	messageHandler := handler.NewMessageHandler(messageRepo)
-
 	userRepo := repository.NewUserRepository(db)
-	authService := service.NewAuthService(userRepo)
+	sessionRepo := repository.NewSessionRepository(db)
+
+	authService := service.NewAuthService(userRepo, sessionRepo)
+
+	messageHandler := handler.NewMessageHandler(messageRepo)
 	authHandler := handler.NewAuthHandler(authService)
 
 	hub := NewHub()
@@ -112,6 +128,7 @@ func main() {
 		websocketHandler(
 			hub,
 			messageRepo,
+			authService,
 			w,
 			r,
 		)
@@ -126,6 +143,19 @@ func main() {
 	mux.HandleFunc(
 		"POST /api/auth/register",
 		authHandler.Register,
+	)
+
+	mux.HandleFunc(
+		"POST /api/auth/login",
+		authHandler.Login,
+	)
+
+	mux.Handle(
+		"GET /api/auth/me",
+		middleware.AuthMiddleware(
+			authService,
+			http.HandlerFunc(authHandler.Me),
+		),
 	)
 
 	log.Println("server running on :8080")

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"time"
 
+	"github.com/kyndverse/chat-api/internal/auth"
 	"github.com/kyndverse/chat-api/internal/model"
 	"github.com/kyndverse/chat-api/internal/repository"
 	"github.com/kyndverse/chat-api/internal/service"
@@ -96,6 +98,116 @@ func (h *AuthHandler) Register(
 	writeJSON(
 		w,
 		http.StatusCreated,
+		map[string]any{
+			"data": user,
+		},
+	)
+}
+
+func (h *AuthHandler) Login(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	var request model.LoginRequest
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&request); err != nil {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "invalid request body",
+			},
+		)
+
+		return
+	}
+
+	result, err := h.authService.Login(
+		r.Context(),
+		request,
+	)
+
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			writeJSON(
+				w,
+				http.StatusUnauthorized,
+				map[string]any{
+					"error": "invalid username or password",
+				},
+			)
+
+			return
+		}
+
+		log.Println("login error:", err)
+
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	http.SetCookie(
+		w,
+		&http.Cookie{
+			Name:     model.SessionCookieName,
+			Value:    result.SessionToken,
+			Path:     "/",
+			HttpOnly: true,
+
+			// Development localhost only.
+			Secure: false,
+
+			SameSite: http.SameSiteLaxMode,
+
+			Expires: result.ExpiresAt,
+			MaxAge: int(
+				time.Until(result.ExpiresAt).Seconds(),
+			),
+		},
+	)
+
+	writeJSON(
+		w,
+		http.StatusOK,
+		map[string]any{
+			"data": result.User,
+		},
+	)
+}
+
+func (h *AuthHandler) Me(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	user, ok := auth.GetAuthenticatedUser(
+		r.Context(),
+	)
+
+	if !ok {
+		writeJSON(
+			w,
+			http.StatusUnauthorized,
+			map[string]any{
+				"error": "unauthorized",
+			},
+		)
+
+		return
+	}
+
+	writeJSON(
+		w,
+		http.StatusOK,
 		map[string]any{
 			"data": user,
 		},

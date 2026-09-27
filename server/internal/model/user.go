@@ -19,3 +19,14 @@ type UserResponse struct {
 	Username  string    `json:"username"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type LoginResult struct {
+	User         UserResponse
+	SessionToken string
+	ExpiresAt    time.Time
+}
