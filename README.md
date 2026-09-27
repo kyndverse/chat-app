@@ -1,0 +1,1 @@
+> Desktop Chat App build with go and svelte + tauri
