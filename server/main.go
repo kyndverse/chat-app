@@ -10,6 +10,7 @@ import (
 	"github.com/kyndverse/chat-api/internal/handler"
 	"github.com/kyndverse/chat-api/internal/middleware"
 	"github.com/kyndverse/chat-api/internal/repository"
+	"github.com/kyndverse/chat-api/internal/service"
 )
 
 var upgrader = websocket.Upgrader{
@@ -94,9 +95,14 @@ func main() {
 	}
 	defer db.Close()
 
-	hub := NewHub()
 	messageRepo := repository.NewMessageRepository(db)
 	messageHandler := handler.NewMessageHandler(messageRepo)
+
+	userRepo := repository.NewUserRepository(db)
+	authService := service.NewAuthService(userRepo)
+	authHandler := handler.NewAuthHandler(authService)
+
+	hub := NewHub()
 
 	go hub.Run()
 
@@ -115,6 +121,11 @@ func main() {
 	mux.HandleFunc(
 		"GET /api/rooms/{room}/messages",
 		messageHandler.ListMessages,
+	)
+
+	mux.HandleFunc(
+		"POST /api/auth/register",
+		authHandler.Register,
 	)
 
 	log.Println("server running on :8080")

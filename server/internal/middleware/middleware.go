@@ -12,7 +12,7 @@ func CORSMiddleware(next http.Handler) http.Handler {
 
 			w.Header().Set(
 				"Access-Control-Allow-Methods",
-				"GET, OPTIONS",
+				"GET, POST, OPTIONS",
 			)
 
 			w.Header().Set(
