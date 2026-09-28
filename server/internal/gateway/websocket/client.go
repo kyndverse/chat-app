@@ -9,7 +9,7 @@ import (
 )
 
 type MessageUsecase interface {
-	CreateMessage(roomName string, roomID int64, username string, content string)
+	CreateMessage(roomName string, roomID int64, userID int64, content string)
 	TypingStart(roomName string, username string)
 	TypingStop(roomName string, username string)
 }
@@ -19,6 +19,7 @@ type Client struct {
 	conn *websocket.Conn
 	send chan []byte
 
+	userID int64
 	username string
 
 	roomName string
@@ -50,7 +51,7 @@ func (c *Client) ReadPump() {
 				continue
 			}
 
-			c.messageUsecase.CreateMessage(c.roomName, c.roomID, c.username, content)
+			c.messageUsecase.CreateMessage(c.roomName, c.roomID, c.userID, content)
 
 		case "typing_start":
 			c.messageUsecase.TypingStart(c.roomName, c.username)

@@ -31,8 +31,8 @@ func (u *MessageUsecase) EnsureRoom(ctx context.Context, roomName string) (int64
 	return u.roomRepo.EnsureRoom(ctx, roomName)
 }
 
-func (u *MessageUsecase) CreateMessage(roomName string, roomID int64, username string, content string) {
-	storedMsg, err := u.messageRepo.CreateMessage(context.Background(), roomID, username, content)
+func (u *MessageUsecase) CreateMessage(roomName string, roomID int64, userID int64, content string) {
+	storedMsg, err := u.messageRepo.CreateMessage(context.Background(), roomID, userID, content)
 	if err != nil {
 		log.Println("failed to save message:", err)
 		return

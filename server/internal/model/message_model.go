@@ -18,6 +18,8 @@ type OutgoingMessage struct {
 
 type StoredMessage struct {
 	ID             int64     `json:"id"`
+	RoomID         int64     `json:"-"`
+	SenderUserID   int64     `json:"-"`
 	SenderUsername string    `json:"username"`
 	Content        string    `json:"content"`
 	CreatedAt      time.Time `json:"created_at"`

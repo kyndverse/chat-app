@@ -126,6 +126,7 @@ func (h *Hub) Run() {
 func (h *Hub) CreateClient(
 	conn *websocket.Conn,
 	send chan []byte,
+	userID int64,
 	username string,
 	roomName string,
 	roomID int64,
@@ -135,6 +136,7 @@ func (h *Hub) CreateClient(
 		hub:            h,
 		conn:           conn,
 		send:           send,
+		userID:         userID,
 		username:       username,
 		roomName:       roomName,
 		roomID:         roomID,

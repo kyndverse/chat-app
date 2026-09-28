@@ -71,6 +71,7 @@ func (h *WebSocketHandler) HandleWebSocket(w http.ResponseWriter, r *http.Reques
 	client := h.hub.CreateClient(
 		conn,
 		make(chan []byte, 256),
+		user.ID,
 		user.Username,
 		roomName,
 		roomID,
