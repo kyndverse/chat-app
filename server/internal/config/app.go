@@ -30,9 +30,10 @@ func Bootstrap(config *BootstrapConfig) {
 
 	authController := httpdelivery.NewAuthController(authUsecase)
 	messageController := httpdelivery.NewMessageController(messageUsecase)
+	roomController := httpdelivery.NewRoomHandler(roomRepo, userRepo)
 	webSocketHandler := httpdelivery.NewWebSocketHandler(hub, messageUsecase, authUsecase)
 
-	router := route.NewRouter(authController, messageController, webSocketHandler, authUsecase)
+	router := route.NewRouter(authController, messageController, webSocketHandler, authUsecase, roomController)
 
 	log.Println("server running on :8080")
 	if err := http.ListenAndServe(":8080", router); err != nil {

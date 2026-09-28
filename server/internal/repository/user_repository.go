@@ -46,13 +46,13 @@ func (r *UserRepository) Create(ctx context.Context, username string, passwordHa
 
 func (r *UserRepository) FindByUsername(ctx context.Context, username string) (*entity.User, error) {
 	const query = `
-		SELECT id, username, password_hash, created_at
+		SELECT id, username, password_hash, role, created_at
 		FROM users WHERE username = $1
 	`
 
 	user := &entity.User{}
 	err := r.db.QueryRow(ctx, query, username).Scan(
-		&user.ID, &user.Username, &user.PasswordHash, &user.CreatedAt,
+		&user.ID, &user.Username, &user.PasswordHash, &user.Role, &user.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrUserNotFound

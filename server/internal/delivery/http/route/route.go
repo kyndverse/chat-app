@@ -13,6 +13,7 @@ func NewRouter(
 	messageController *httpdelivery.MessageController,
 	webSocketHandler *httpdelivery.WebSocketHandler,
 	authUsecase *usecase.AuthUsecase,
+	roomContoller *httpdelivery.RoomController,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -47,6 +48,38 @@ func NewRouter(
 	mux.HandleFunc(
 		"POST /api/auth/logout",
 		authController.Logout,
+	)
+
+	mux.Handle(
+		"GET /api/rooms",
+		middleware.AuthMiddleware(
+			authUsecase,
+			http.HandlerFunc(
+				roomContoller.List,
+			),
+		),
+	)
+
+	mux.Handle(
+		"POST /api/rooms",
+		middleware.AuthMiddleware(
+			authUsecase,
+			middleware.AdminMiddleware(
+				http.HandlerFunc(
+					roomContoller.Create,
+				),
+			),
+		),
+	)
+
+	mux.Handle(
+		"POST /api/rooms/{roomID}/members",
+		middleware.AuthMiddleware(
+			authUsecase,
+			http.HandlerFunc(
+				roomContoller.AddMember,
+			),
+		),
 	)
 
 	return middleware.CORSMiddleware(mux)

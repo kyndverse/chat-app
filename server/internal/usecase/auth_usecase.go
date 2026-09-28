@@ -104,7 +104,13 @@ func (u *AuthUsecase) AuthenticateSession(ctx context.Context, token string) (*m
 	if err != nil {
 		return nil, err
 	}
-	return &model.UserResponse{ID: user.ID, Username: user.Username, CreatedAt: user.CreatedAt}, nil
+
+	user2, err := u.userRepo.FindByUsername(ctx, user.Username)
+	if err != nil {
+		return nil, err
+	}
+
+	return &model.UserResponse{ID: user.ID, Username: user.Username, Role: user2.Role, CreatedAt: user.CreatedAt}, nil
 }
 
 func (u *AuthUsecase) Logout(ctx context.Context, token string) error {
