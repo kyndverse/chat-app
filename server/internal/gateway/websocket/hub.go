@@ -1,20 +1,18 @@
 package websocket
 
 import (
-	"encoding/json"
 	"log"
 
 	"github.com/gorilla/websocket"
-	"github.com/kyndverse/chat-api/internal/model"
 )
 
 type BroadcastMessage struct {
-	RoomID  string
+	RoomID  int64
 	Message []byte
 }
 
 type Hub struct {
-	rooms      map[string]*Room
+	rooms      map[int64]*LiveRoom
 	register   chan *Client
 	unregister chan *Client
 	broadcast  chan BroadcastMessage
@@ -22,7 +20,7 @@ type Hub struct {
 
 func NewHub() *Hub {
 	return &Hub{
-		rooms:      make(map[string]*Room),
+		rooms:      make(map[int64]*LiveRoom),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 		broadcast:  make(chan BroadcastMessage),
@@ -33,37 +31,30 @@ func (h *Hub) Run() {
 	for {
 		select {
 		case client := <-h.register:
-			room, exists := h.rooms[client.roomName]
+			room, exists := h.rooms[client.roomID]
 
 			if !exists {
-				room = NewRoom(client.roomName)
-				h.rooms[client.roomName] = room
+				room = NewLiveRoom(
+					client.roomID,
+					client.roomName,
+				)
+
+				h.rooms[client.roomID] = room
 			}
 
 			room.clients[client] = true
 
-			joinedMessage := model.OutgoingMessage{
-				Type:     "user_joined",
-				Username: client.username,
-			}
-
-			payload, err := json.Marshal(joinedMessage)
-			if err == nil {
-				broadcastToRoom(room, payload)
-			}
-
-			usersMessage := model.OutgoingMessage{
-				Type:  "users",
-				Users: getRoomUsers(room),
-			}
-
-			payload, err = json.Marshal(usersMessage)
-			if err == nil {
-				broadcastToRoom(room, payload)
-			}
+			log.Printf(
+				"%s joined room=%s(%d) total=%d\n",
+				client.username,
+				client.roomName,
+				client.roomID,
+				len(room.clients),
+			)
 
 		case client := <-h.unregister:
-			room, exists := h.rooms[client.roomName]
+			room, exists := h.rooms[client.roomID]
+
 			if !exists {
 				continue
 			}
@@ -72,36 +63,26 @@ func (h *Hub) Run() {
 				continue
 			}
 
-			delete(room.clients, client)
+			delete(
+				room.clients,
+				client,
+			)
+
 			close(client.send)
 
-			leftMessage := model.OutgoingMessage{
-				Type:     "user_left",
-				Username: client.username,
-			}
-
-			payload, err := json.Marshal(leftMessage)
-			if err == nil {
-				broadcastToRoom(room, payload)
-			}
+			// user_left event seperti yang sudah kita punya.
 
 			if len(room.clients) == 0 {
-				delete(h.rooms, client.roomName)
-				continue
-			}
-
-			usersMessage := model.OutgoingMessage{
-				Type:  "users",
-				Users: getRoomUsers(room),
-			}
-
-			payload, err = json.Marshal(usersMessage)
-			if err == nil {
-				broadcastToRoom(room, payload)
+				delete(
+					h.rooms,
+					client.roomID,
+				)
 			}
 
 		case broadcast := <-h.broadcast:
-			room, exists := h.rooms[broadcast.RoomID]
+			room, exists :=
+				h.rooms[broadcast.RoomID]
+
 			if !exists {
 				continue
 			}
@@ -112,10 +93,10 @@ func (h *Hub) Run() {
 
 				default:
 					close(client.send)
-					delete(room.clients, client)
 
-					log.Println(
-						"client removed because send buffer is full",
+					delete(
+						room.clients,
+						client,
 					)
 				}
 			}
@@ -144,7 +125,7 @@ func (h *Hub) CreateClient(
 	}
 }
 
-func (h *Hub) Broadcast(roomID string, payload []byte) {
+func (h *Hub) Broadcast(roomID int64, payload []byte) {
 	h.broadcast <- BroadcastMessage{RoomID: roomID, Message: payload}
 }
 
@@ -152,23 +133,3 @@ func (h *Hub) Register(client *Client) {
 	h.register <- client
 }
 
-func getRoomUsers(room *Room) []string {
-	users := make([]string, 0, len(room.clients))
-
-	for client := range room.clients {
-		users = append(users, client.username)
-	}
-
-	return users
-}
-
-func broadcastToRoom(room *Room, payload []byte) {
-	for client := range room.clients {
-		select {
-		case client.send <- payload:
-		default:
-			close(client.send)
-			delete(room.clients, client)
-		}
-	}
-}

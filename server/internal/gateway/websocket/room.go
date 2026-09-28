@@ -1,13 +1,15 @@
 package websocket
 
-type Room struct {
-	ID      string
+type LiveRoom struct {
+	ID      int64
+	Name    string
 	clients map[*Client]bool
 }
 
-func NewRoom(id string) *Room {
-	return &Room{
+func NewLiveRoom(id int64, name string) *LiveRoom {
+	return &LiveRoom{
 		ID:      id,
+		Name:    name,
 		clients: make(map[*Client]bool),
 	}
 }

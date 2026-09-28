@@ -336,3 +336,43 @@ func (r *RoomRepository) AddMember(
 
 	return nil
 }
+
+func (r *RoomRepository) UserCanAccess(
+	ctx context.Context,
+	roomID int64,
+	userID int64,
+) (bool, error) {
+	const query = `
+		SELECT EXISTS (
+			SELECT 1
+			FROM rooms r
+			WHERE r.id = $1
+			  AND (
+					r.type = 'default'
+
+					OR EXISTS (
+						SELECT 1
+						FROM room_members rm
+						WHERE rm.room_id = r.id
+						  AND rm.user_id = $2
+					)
+			  )
+		)
+	`
+
+	var allowed bool
+
+	if err := r.db.QueryRow(
+		ctx,
+		query,
+		roomID,
+		userID,
+	).Scan(&allowed); err != nil {
+		return false, fmt.Errorf(
+			"check room access: %w",
+			err,
+		)
+	}
+
+	return allowed, nil
+}

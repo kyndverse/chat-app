@@ -29,9 +29,9 @@ func Bootstrap(config *BootstrapConfig) {
 	authUsecase := usecase.NewAuthUsecase(userRepo, sessionRepo)
 
 	authController := httpdelivery.NewAuthController(authUsecase)
-	messageController := httpdelivery.NewMessageController(messageUsecase)
+	messageController := httpdelivery.NewMessageController(messageUsecase, roomRepo)
 	roomController := httpdelivery.NewRoomHandler(roomRepo, userRepo)
-	webSocketHandler := httpdelivery.NewWebSocketHandler(hub, messageUsecase, authUsecase)
+	webSocketHandler := httpdelivery.NewWebSocketHandler(hub, messageUsecase, authUsecase, roomRepo)
 
 	router := route.NewRouter(authController, messageController, webSocketHandler, authUsecase, roomController)
 

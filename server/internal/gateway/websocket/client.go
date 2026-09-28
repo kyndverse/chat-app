@@ -10,8 +10,8 @@ import (
 
 type MessageUsecase interface {
 	CreateMessage(roomName string, roomID int64, userID int64, content string)
-	TypingStart(roomName string, username string)
-	TypingStop(roomName string, username string)
+	TypingStart(roomID int64, username string)
+	TypingStop(RoomID int64, username string)
 }
 
 type Client struct {
@@ -54,10 +54,10 @@ func (c *Client) ReadPump() {
 			c.messageUsecase.CreateMessage(c.roomName, c.roomID, c.userID, content)
 
 		case "typing_start":
-			c.messageUsecase.TypingStart(c.roomName, c.username)
+			c.messageUsecase.TypingStart(c.roomID, c.username)
 
 		case "typing_stop":
-			c.messageUsecase.TypingStop(c.roomName, c.username)
+			c.messageUsecase.TypingStop(c.roomID, c.username)
 		}
 	}
 }

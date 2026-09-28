@@ -12,13 +12,13 @@ import (
 type MessageUsecase struct {
 	roomRepo    *repository.RoomRepository
 	messageRepo *repository.MessageRepository
-	broadcast   func(roomName string, payload []byte)
+	broadcast   func(roomID int64, payload []byte)
 }
 
 func NewMessageUsecase(
 	roomRepo *repository.RoomRepository,
 	messageRepo *repository.MessageRepository,
-	broadcast func(roomName string, payload []byte),
+	broadcast func(roomID int64, payload []byte),
 ) *MessageUsecase {
 	return &MessageUsecase{
 		roomRepo:    roomRepo,
@@ -52,10 +52,10 @@ func (u *MessageUsecase) CreateMessage(roomName string, roomID int64, userID int
 		return
 	}
 
-	u.broadcast(roomName, payload)
+	u.broadcast(roomID, payload)
 }
 
-func (u *MessageUsecase) TypingStart(roomName string, username string) {
+func (u *MessageUsecase) TypingStart(roomID int64, username string) {
 	message := model.OutgoingMessage{
 		Type:     "typing_start",
 		Username: username,
@@ -66,10 +66,10 @@ func (u *MessageUsecase) TypingStart(roomName string, username string) {
 		return
 	}
 
-	u.broadcast(roomName, payload)
+	u.broadcast(roomID, payload)
 }
 
-func (u *MessageUsecase) TypingStop(roomName string, username string) {
+func (u *MessageUsecase) TypingStop(roomID int64, username string) {
 	message := model.OutgoingMessage{
 		Type:     "typing_stop",
 		Username: username,
@@ -80,11 +80,11 @@ func (u *MessageUsecase) TypingStop(roomName string, username string) {
 		return
 	}
 
-	u.broadcast(roomName, payload)
+	u.broadcast(roomID, payload)
 }
 
-func (u *MessageUsecase) ListMessages(ctx context.Context, roomName string, limit int) ([]model.StoredMessage, error) {
-	entities, err := u.messageRepo.ListMessages(ctx, roomName, limit)
+func (u *MessageUsecase) ListMessages(ctx context.Context, roomID int64, limit int) ([]model.StoredMessage, error) {
+	entities, err := u.messageRepo.ListMessages(ctx, roomID, limit)
 	if err != nil {
 		return nil, err
 	}

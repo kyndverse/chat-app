@@ -71,7 +71,11 @@ func (r *MessageRepository) CreateMessage(ctx context.Context, roomID int64, use
 	return message, nil
 }
 
-func (r *MessageRepository) ListMessages(ctx context.Context, roomName string, limit int) ([]model.StoredMessage, error) {
+func (r *MessageRepository) ListMessages(
+	ctx context.Context,
+	roomID int64,
+	limit int,
+) ([]model.StoredMessage, error) {
 	const query = `
 		SELECT
 			id,
@@ -90,13 +94,10 @@ func (r *MessageRepository) ListMessages(ctx context.Context, roomName string, l
 				m.created_at
 			FROM messages m
 
-			JOIN rooms r
-				ON r.id = m.room_id
-
 			JOIN users u
 				ON u.id = m.sender_user_id
 
-			WHERE r.name = $1
+			WHERE m.room_id = $1
 
 			ORDER BY
 				m.created_at DESC,
@@ -113,17 +114,15 @@ func (r *MessageRepository) ListMessages(ctx context.Context, roomName string, l
 	rows, err := r.db.Query(
 		ctx,
 		query,
-		roomName,
+		roomID,
 		limit,
 	)
-
 	if err != nil {
 		return nil, fmt.Errorf(
 			"list messages: %w",
 			err,
 		)
 	}
-
 	defer rows.Close()
 
 	messages := make([]model.StoredMessage, 0)

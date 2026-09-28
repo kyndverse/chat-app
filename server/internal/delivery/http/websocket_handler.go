@@ -1,12 +1,15 @@
 package http
 
 import (
+	"errors"
 	"log"
 	"net/http"
+	"strconv"
 
 	"github.com/gorilla/websocket"
 	ws "github.com/kyndverse/chat-api/internal/gateway/websocket"
 	"github.com/kyndverse/chat-api/internal/model"
+	"github.com/kyndverse/chat-api/internal/repository"
 	"github.com/kyndverse/chat-api/internal/usecase"
 )
 
@@ -21,17 +24,20 @@ type WebSocketHandler struct {
 	hub            *ws.Hub
 	messageUsecase *usecase.MessageUsecase
 	authUsecase    *usecase.AuthUsecase
+	roomRepo       *repository.RoomRepository
 }
 
 func NewWebSocketHandler(
 	hub *ws.Hub,
 	messageUsecase *usecase.MessageUsecase,
 	authUsecase *usecase.AuthUsecase,
+	roomRepo *repository.RoomRepository,
 ) *WebSocketHandler {
 	return &WebSocketHandler{
 		hub:            hub,
 		messageUsecase: messageUsecase,
 		authUsecase:    authUsecase,
+		roomRepo:       roomRepo,
 	}
 }
 
@@ -48,19 +54,100 @@ func (h *WebSocketHandler) HandleWebSocket(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	roomName := r.URL.Query().Get("room")
+	roomID, err := strconv.ParseInt(
+		r.URL.Query().Get("room_id"),
+		10,
+		64,
+	)
 
-	if roomName == "" {
-		http.Error(w, "room is required", http.StatusBadRequest)
+	if err != nil || roomID <= 0 {
+		http.Error(
+			w,
+			"invalid room id",
+			http.StatusBadRequest,
+		)
+
 		return
 	}
 
-	roomID, err := h.messageUsecase.EnsureRoom(r.Context(), roomName)
+	/*
+		|--------------------------------------------------------------------------
+		| Find Room
+		|--------------------------------------------------------------------------
+	*/
+
+	room, err := h.roomRepo.FindByID(
+		r.Context(),
+		roomID,
+	)
+
+	if errors.Is(err, repository.ErrRoomNotFound) {
+		http.Error(
+			w,
+			"room not found",
+			http.StatusNotFound,
+		)
+
+		return
+	}
+
 	if err != nil {
-		log.Println("failed to ensure room:", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		log.Println(
+			"find room error:",
+			err,
+		)
+
+		http.Error(
+			w,
+			"internal server error",
+			http.StatusInternalServerError,
+		)
+
 		return
 	}
+
+	/*
+		|--------------------------------------------------------------------------
+		| Authorization
+		|--------------------------------------------------------------------------
+	*/
+
+	allowed, err := h.roomRepo.UserCanAccess(
+		r.Context(),
+		room.ID,
+		user.ID,
+	)
+
+	if err != nil {
+		log.Println(
+			"check room access error:",
+			err,
+		)
+
+		http.Error(
+			w,
+			"internal server error",
+			http.StatusInternalServerError,
+		)
+
+		return
+	}
+
+	if !allowed {
+		http.Error(
+			w,
+			"forbidden",
+			http.StatusForbidden,
+		)
+
+		return
+	}
+
+	/*
+		|--------------------------------------------------------------------------
+		| Upgrade
+		|--------------------------------------------------------------------------
+	*/
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -73,7 +160,7 @@ func (h *WebSocketHandler) HandleWebSocket(w http.ResponseWriter, r *http.Reques
 		make(chan []byte, 256),
 		user.ID,
 		user.Username,
-		roomName,
+		room.Name,
 		roomID,
 		h.messageUsecase,
 	)

@@ -20,10 +20,12 @@ func NewRouter(
 	mux.HandleFunc("/ws", webSocketHandler.HandleWebSocket)
 
 	mux.Handle(
-		"GET /api/rooms/{room}/messages",
+		"GET /api/rooms/{roomID}/messages",
 		middleware.AuthMiddleware(
 			authUsecase,
-			http.HandlerFunc(messageController.ListMessages),
+			http.HandlerFunc(
+				messageController.ListMessages,
+			),
 		),
 	)
 
