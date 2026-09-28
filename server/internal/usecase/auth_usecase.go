@@ -107,6 +107,25 @@ func (u *AuthUsecase) AuthenticateSession(ctx context.Context, token string) (*m
 	return &model.UserResponse{ID: user.ID, Username: user.Username, CreatedAt: user.CreatedAt}, nil
 }
 
+func (u *AuthUsecase) Logout(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+
+	hash := sha256.Sum256(
+		[]byte(token),
+	)
+
+	if err := u.sessionRepo.DeleteByTokenHash(
+		ctx,
+		hash[:],
+	); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func generateSessionToken() (string, []byte, error) {
 	randomBytes := make([]byte, 32)
 	if _, err := rand.Read(randomBytes); err != nil {

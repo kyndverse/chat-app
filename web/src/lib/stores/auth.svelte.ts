@@ -1,4 +1,4 @@
-import { getMe, loginUser, registerUser } from '$lib/services/auth.service';
+import { getMe, loginUser, logoutUser, registerUser } from '$lib/services/auth.service';
 
 import type { AuthUser } from '$lib/types/auth';
 
@@ -10,6 +10,8 @@ class AuthStore {
 	submitting = $state(false);
 
 	error = $state('');
+
+	loggingOut = $state(false);
 
 	async initialize() {
 		this.loading = true;
@@ -60,6 +62,23 @@ class AuthStore {
 			throw error;
 		} finally {
 			this.submitting = false;
+		}
+	}
+
+	async logout() {
+		this.loggingOut = true;
+		this.error = '';
+
+		try {
+			await logoutUser();
+
+			this.user = null;
+		} catch (error) {
+			this.error = error instanceof Error ? error.message : 'Failed to logout';
+
+			throw error;
+		} finally {
+			this.loggingOut = false;
 		}
 	}
 

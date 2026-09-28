@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"time"
 
 	"github.com/kyndverse/chat-api/internal/auth"
 	"github.com/kyndverse/chat-api/internal/model"
@@ -76,16 +75,11 @@ func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     model.SessionCookieName,
-		Value:    result.SessionToken,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   false,
-		SameSite: http.SameSiteLaxMode,
-		Expires:  result.ExpiresAt,
-		MaxAge:   int(time.Until(result.ExpiresAt).Seconds()),
-	})
+	setSessionCookie(
+		w,
+		result.SessionToken,
+		result.ExpiresAt,
+	)
 
 	writeJSON(w, http.StatusOK, map[string]any{"data": result.User})
 }
@@ -97,4 +91,45 @@ func (c *AuthController) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": user})
+}
+
+func (c *AuthController) Logout(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(
+		model.SessionCookieName,
+	)
+	/*
+		Jika cookie sudah tidak ada,
+		logout tetap dianggap sukses.
+	*/
+	if err == nil {
+		if err := c.authUsecase.Logout(
+			r.Context(),
+			cookie.Value,
+		); err != nil {
+			log.Println(
+				"logout error:",
+				err,
+			)
+
+			writeJSON(
+				w,
+				http.StatusInternalServerError,
+				map[string]any{
+					"error": "failed to logout",
+				},
+			)
+
+			return
+		}
+	}
+
+	clearSessionCookie(w)
+
+	writeJSON(
+		w,
+		http.StatusOK,
+		map[string]any{
+			"message": "logged out successfully",
+		},
+	)
 }

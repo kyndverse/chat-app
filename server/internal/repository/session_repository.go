@@ -58,3 +58,25 @@ func (r *SessionRepository) FindUserByTokenHash(ctx context.Context, tokenHash [
 	}
 	return user, nil
 }
+
+func (r *SessionRepository) DeleteByTokenHash(ctx context.Context, tokenHash []byte) error {
+	const query = `
+		DELETE FROM sessions
+		WHERE token_hash = $1
+	`
+
+	_, err := r.db.Exec(
+		ctx,
+		query,
+		tokenHash,
+	)
+
+	if err != nil {
+		return fmt.Errorf(
+			"delete session: %w",
+			err,
+		)
+	}
+
+	return nil
+}

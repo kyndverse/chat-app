@@ -79,3 +79,14 @@ export async function registerUser(username: string, password: string): Promise<
 
 	return result.data;
 }
+
+export async function logoutUser(): Promise<void> {
+	const response = await fetch(`${API_URL}/api/auth/logout`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+
+	if (!response.ok) {
+		throw new Error(await getErrorMessage(response, 'Failed to logout'));
+	}
+}

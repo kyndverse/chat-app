@@ -41,5 +41,10 @@ func NewRouter(
 		),
 	)
 
+	mux.HandleFunc(
+		"POST /api/auth/logout",
+		authController.Logout,
+	)
+
 	return middleware.CORSMiddleware(mux)
 }
