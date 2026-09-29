@@ -84,5 +84,15 @@ func NewRouter(
 		),
 	)
 
+	mux.Handle(
+		"GET /api/rooms/{roomID}/members",
+		middleware.AuthMiddleware(
+			authUsecase,
+			http.HandlerFunc(
+				roomContoller.ListMembers,
+			),
+		),
+	)
+
 	return middleware.CORSMiddleware(mux)
 }

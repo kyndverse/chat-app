@@ -27,7 +27,7 @@
 	<section
 		class="flex h-[75vh] min-h-125 max-h-187.5 min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm"
 	>
-		<ChatHeader {username} />
+		<ChatHeader {username} {userRole}/>
 
 		<ChatMessages
 			currentUsername={username}

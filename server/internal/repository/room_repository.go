@@ -42,7 +42,10 @@ func (r *RoomRepository) EnsureRoom(ctx context.Context, name string) (int64, er
 	return roomID, nil
 }
 
-func (r *RoomRepository) ListForUser(ctx context.Context, userID int64) ([]model.Room, error) {
+func (r *RoomRepository) ListForUser(
+	ctx context.Context,
+	userID int64,
+) ([]model.RoomListItem, error) {
 	const query = `
 		SELECT
 			r.id,
@@ -50,17 +53,17 @@ func (r *RoomRepository) ListForUser(ctx context.Context, userID int64) ([]model
 			r.slug,
 			r.type,
 			r.created_by,
-			r.created_at
+			r.created_at,
+			COALESCE(rm.role, '')
 		FROM rooms r
+
+		LEFT JOIN room_members rm
+			ON rm.room_id = r.id
+			AND rm.user_id = $1
+
 		WHERE
 			r.type = 'default'
-
-			OR EXISTS (
-				SELECT 1
-				FROM room_members rm
-				WHERE rm.room_id = r.id
-				  AND rm.user_id = $1
-			)
+			OR rm.user_id IS NOT NULL
 
 		ORDER BY
 			CASE
@@ -76,7 +79,6 @@ func (r *RoomRepository) ListForUser(ctx context.Context, userID int64) ([]model
 		query,
 		userID,
 	)
-
 	if err != nil {
 		return nil, fmt.Errorf(
 			"list rooms for user: %w",
@@ -85,10 +87,11 @@ func (r *RoomRepository) ListForUser(ctx context.Context, userID int64) ([]model
 	}
 	defer rows.Close()
 
-	rooms := make([]model.Room, 0)
+	rooms := make([]model.RoomListItem, 0)
 
 	for rows.Next() {
-		var room model.Room
+		var room model.RoomListItem
+		var memberRole string
 
 		if err := rows.Scan(
 			&room.ID,
@@ -97,11 +100,18 @@ func (r *RoomRepository) ListForUser(ctx context.Context, userID int64) ([]model
 			&room.Type,
 			&room.CreatedBy,
 			&room.CreatedAt,
+			&memberRole,
 		); err != nil {
 			return nil, fmt.Errorf(
 				"scan room: %w",
 				err,
 			)
+		}
+
+		if memberRole != "" {
+			role := model.RoomMemberRole(memberRole)
+
+			room.MemberRole = &role
 		}
 
 		rooms = append(
@@ -303,38 +313,70 @@ func (r *RoomRepository) AddMember(
 	roomID int64,
 	userID int64,
 	role model.RoomMemberRole,
-) error {
+) (*model.RoomMemberResponse, error) {
 	const query = `
-		INSERT INTO room_members (
-			room_id,
-			user_id,
-			role
+		WITH inserted AS (
+			INSERT INTO room_members (
+				room_id,
+				user_id,
+				role
+			)
+			VALUES ($1, $2, $3)
+
+			ON CONFLICT (
+				room_id,
+				user_id
+			)
+			DO NOTHING
+
+			RETURNING
+				room_id,
+				user_id,
+				role,
+				joined_at
 		)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (room_id, user_id)
-		DO NOTHING
+
+		SELECT
+			i.room_id,
+			i.user_id,
+			u.username,
+			i.role,
+			i.joined_at
+
+		FROM inserted i
+
+		JOIN users u
+			ON u.id = i.user_id
 	`
 
-	result, err := r.db.Exec(
+	member := &model.RoomMemberResponse{}
+
+	err := r.db.QueryRow(
 		ctx,
 		query,
 		roomID,
 		userID,
 		role,
+	).Scan(
+		&member.RoomID,
+		&member.UserID,
+		&member.Username,
+		&member.Role,
+		&member.JoinedAt,
 	)
 
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrRoomMemberExists
+	}
+
 	if err != nil {
-		return fmt.Errorf(
+		return nil, fmt.Errorf(
 			"add room member: %w",
 			err,
 		)
 	}
 
-	if result.RowsAffected() == 0 {
-		return ErrRoomMemberExists
-	}
-
-	return nil
+	return member, nil
 }
 
 func (r *RoomRepository) UserCanAccess(
@@ -375,4 +417,81 @@ func (r *RoomRepository) UserCanAccess(
 	}
 
 	return allowed, nil
+}
+
+func (r *RoomRepository) ListMembers(
+	ctx context.Context,
+	roomID int64,
+) ([]model.RoomMemberResponse, error) {
+	const query = `
+		SELECT
+			rm.room_id,
+			rm.user_id,
+			u.username,
+			rm.role,
+			rm.joined_at
+		FROM room_members rm
+
+		JOIN users u
+			ON u.id = rm.user_id
+
+		WHERE rm.room_id = $1
+
+		ORDER BY
+			CASE rm.role
+				WHEN 'owner' THEN 0
+				WHEN 'admin' THEN 1
+				ELSE 2
+			END,
+			u.username ASC
+	`
+
+	rows, err := r.db.Query(
+		ctx,
+		query,
+		roomID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"list room members: %w",
+			err,
+		)
+	}
+	defer rows.Close()
+
+	members := make(
+		[]model.RoomMemberResponse,
+		0,
+	)
+
+	for rows.Next() {
+		var member model.RoomMemberResponse
+
+		if err := rows.Scan(
+			&member.RoomID,
+			&member.UserID,
+			&member.Username,
+			&member.Role,
+			&member.JoinedAt,
+		); err != nil {
+			return nil, fmt.Errorf(
+				"scan room member: %w",
+				err,
+			)
+		}
+
+		members = append(
+			members,
+			member,
+		)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf(
+			"iterate room members: %w",
+			err,
+		)
+	}
+
+	return members, nil
 }

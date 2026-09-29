@@ -374,7 +374,7 @@ func (h *RoomController) AddMember(
 		return
 	}
 
-	err = h.roomRepo.AddMember(
+	member, err := h.roomRepo.AddMember(
 		r.Context(),
 		roomID,
 		targetUser.ID,
@@ -414,12 +414,158 @@ func (h *RoomController) AddMember(
 		w,
 		http.StatusCreated,
 		map[string]any{
-			"data": model.RoomMemberResponse{
-				RoomID:   roomID,
-				UserID:   targetUser.ID,
-				Username: targetUser.Username,
-				Role:     model.RoomMemberUser,
+			"data": member,
+		},
+	)
+}
+
+func (h *RoomController) ListMembers(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	currentUser, ok := auth.GetAuthenticatedUser(
+		r.Context(),
+	)
+
+	if !ok {
+		writeJSON(
+			w,
+			http.StatusUnauthorized,
+			map[string]any{
+				"error": "unauthorized",
 			},
+		)
+
+		return
+	}
+
+	roomID, err := strconv.ParseInt(
+		r.PathValue("roomID"),
+		10,
+		64,
+	)
+
+	if err != nil || roomID <= 0 {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "invalid room id",
+			},
+		)
+
+		return
+	}
+
+	room, err := h.roomRepo.FindByID(
+		r.Context(),
+		roomID,
+	)
+
+	if errors.Is(err, repository.ErrRoomNotFound) {
+		writeJSON(
+			w,
+			http.StatusNotFound,
+			map[string]any{
+				"error": "room not found",
+			},
+		)
+
+		return
+	}
+
+	if err != nil {
+		log.Println(
+			"find room error:",
+			err,
+		)
+
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	if room.Type == model.RoomTypeDefault {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "default room does not use memberships",
+			},
+		)
+
+		return
+	}
+
+	allowed, err := h.roomRepo.UserCanAccess(
+		r.Context(),
+		roomID,
+		currentUser.ID,
+	)
+
+	if err != nil {
+		log.Println(
+			"check room access error:",
+			err,
+		)
+
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	if !allowed {
+		writeJSON(
+			w,
+			http.StatusForbidden,
+			map[string]any{
+				"error": "you do not have access to this room",
+			},
+		)
+
+		return
+	}
+
+	members, err :=
+		h.roomRepo.ListMembers(
+			r.Context(),
+			roomID,
+		)
+
+	if err != nil {
+		log.Println(
+			"list members error:",
+			err,
+		)
+
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	writeJSON(
+		w,
+		http.StatusOK,
+		map[string]any{
+			"data": members,
 		},
 	)
 }
