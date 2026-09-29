@@ -3,6 +3,7 @@ import { createChatSocket, sendSocketEvent } from '$lib/services/websocket.servi
 import { getMessageHistory } from '$lib/services/message.service';
 
 import type { ChatMessage } from '$lib/types/chat';
+import type { Room } from '$lib/types/room';
 
 class ChatStore {
 	room = $state('general');
@@ -17,6 +18,9 @@ class ChatStore {
 	onlineUsers = $state<string[]>([]);
 	typingUsers = $state<string[]>([]);
 
+	roomID = $state<number | null>(null);
+	roomName = $state('');
+
 	private socket: WebSocket | null = null;
 
 	private currentUsername = '';
@@ -29,18 +33,12 @@ class ChatStore {
 
 	private pendingEvents: ChatMessage[] = [];
 
-	connect(roomName: string, currentUsername: string) {
-		const cleanRoom = roomName.trim();
-
-		if (!cleanRoom) {
-			this.connectionError = 'Room is required.';
-
-			return;
-		}
-
+	connect(room: Room, currentUsername: string) {
 		this.disconnect();
 
-		this.room = cleanRoom;
+		this.roomID = room.id;
+		this.roomName = room.name;
+
 		this.currentUsername = currentUsername;
 
 		this.connecting = true;
@@ -55,15 +53,11 @@ class ChatStore {
 		this.pendingEvents = [];
 		this.historyLoaded = false;
 
-		const socket = createChatSocket(cleanRoom);
+		const socket = createChatSocket(room.id);
 
 		this.socket = socket;
 
 		socket.onopen = async () => {
-			/*
-			 * Pastikan socket ini masih
-			 * merupakan connection aktif.
-			 */
 			if (this.socket !== socket) {
 				return;
 			}
@@ -72,12 +66,8 @@ class ChatStore {
 			this.connected = true;
 
 			try {
-				const history = await getMessageHistory(cleanRoom);
+				const history = await getMessageHistory(room.id);
 
-				/*
-				 * User mungkin disconnect
-				 * ketika history masih loading.
-				 */
 				if (this.socket !== socket) {
 					return;
 				}
@@ -321,7 +311,9 @@ class ChatStore {
 		this.messages = [];
 		this.connectionError = '';
 
-		this.room = 'general';
+		this.roomID = null;
+		this.roomName = '';
+
 		this.currentUsername = '';
 	}
 

@@ -3,19 +3,29 @@
 	import ChatMessages from './ChatMessages.svelte';
 	import MessageInput from './MessageInput.svelte';
 	import OnlineUsers from './OnlineUsers.svelte';
+	import RoomSidebar from './RoomSidebar.svelte';
+
+	import type { UserRole } from '$lib/types/auth';
 
 	let {
-		username
+		username,
+		userRole
 	}: {
 		username: string;
+		userRole: UserRole;
 	} = $props();
 </script>
 
 <div
-	class="grid gap-4 lg:grid-cols-[1fr_240px]"
+	class="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_220px]"
 >
+	<RoomSidebar
+		{username}
+		{userRole}
+	/>
+
 	<section
-		class="flex h-[75vh] min-h-125 max-h-187.5 flex-col overflow-hidden rounded-2xl bg-white shadow-sm"
+		class="flex h-[75vh] min-h-125 max-h-187.5 min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm"
 	>
 		<ChatHeader {username} />
 

@@ -2,9 +2,9 @@ import { API_URL } from '$lib/config/api';
 
 import type { ChatMessage, StoredMessage } from '$lib/types/chat';
 
-export async function getMessageHistory(room: string, limit = 50): Promise<ChatMessage[]> {
+export async function getMessageHistory(roomId:  number, limit = 50): Promise<ChatMessage[]> {
 	const response = await fetch(
-		`${API_URL}/api/rooms/${encodeURIComponent(room)}/messages?limit=${limit}`,
+		`${API_URL}/api/rooms/${roomId}/messages?limit=${limit}`,
 		{
 			credentials: 'include'
 		}

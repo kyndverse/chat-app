@@ -5,20 +5,22 @@
 
 	import AuthForm from '$lib/components/auth/AuthForm.svelte';
 
-	import RoomSelector from '$lib/components/chat/RoomSelector.svelte';
 	import ChatView from '$lib/components/chat/ChatView.svelte';
 
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { chatStore } from '$lib/stores/chat.svelte';
+	import { roomStore } from '$lib/stores/room.svelte';
+
+	let initializedUserID: number | null = null;
 
 	const logout = async () => {
-		/*
-		Tutup realtime connection dulu.
-	*/
 		chatStore.clear();
+		roomStore.clear();
 
 		try {
 			await authStore.logout();
+
+			initializedUserID = null;
 		} catch (error) {
 			console.error('logout failed:', error);
 		}
@@ -29,7 +31,46 @@
 
 		return () => {
 			chatStore.destroy();
+			roomStore.clear();
 		};
+	});
+
+	const initializeRooms = async (username: string) => {
+		await roomStore.load();
+
+		const room = roomStore.selectedRoom;
+
+		if (!room) {
+			return;
+		}
+
+		/*
+		 * General otomatis dipilih oleh RoomStore.
+		 */
+		chatStore.connect(room, username);
+	};
+
+	$effect(() => {
+		const user = authStore.user;
+
+		if (!user) {
+			if (initializedUserID !== null) {
+				chatStore.clear();
+				roomStore.clear();
+
+				initializedUserID = null;
+			}
+
+			return;
+		}
+
+		if (initializedUserID === user.id) {
+			return;
+		}
+
+		initializedUserID = user.id;
+
+		void initializeRooms(user.username);
 	});
 </script>
 
@@ -75,10 +116,22 @@
 			</section>
 		{:else if !authStore.user}
 			<AuthForm />
-		{:else if !chatStore.connected}
-			<RoomSelector username={authStore.user.username} />
+		{:else if roomStore.loading}
+			<section class="flex min-h-100 items-center justify-center rounded-2xl bg-white shadow-sm">
+				<p class="text-sm text-gray-500">Loading rooms...</p>
+			</section>
+		{:else if roomStore.error}
+			<section class="rounded-2xl bg-white p-6 shadow-sm">
+				<p class="text-sm text-red-600">
+					{roomStore.error}
+				</p>
+			</section>
+		{:else if !roomStore.selectedRoom}
+			<section class="rounded-2xl bg-white p-6 shadow-sm">
+				<p class="text-sm text-gray-500">No rooms available.</p>
+			</section>
 		{:else}
-			<ChatView username={authStore.user.username} />
+			<ChatView username={authStore.user.username} userRole={authStore.user.role} />
 		{/if}
 	</div>
 </main>

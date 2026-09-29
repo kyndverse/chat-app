@@ -5,8 +5,8 @@ export type SocketEvent = {
 	content?: string;
 };
 
-export function createChatSocket(room: string): WebSocket {
-	return new WebSocket(`${WS_URL}/ws?room=${encodeURIComponent(room)}`);
+export function createChatSocket(roomId: number): WebSocket {
+	return new WebSocket(`${WS_URL}/ws?room_id=${roomId}`);
 }
 
 export function sendSocketEvent(socket: WebSocket, event: SocketEvent) {
