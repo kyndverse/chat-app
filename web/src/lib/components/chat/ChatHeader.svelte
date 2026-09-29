@@ -5,6 +5,7 @@
 	import { roomStore } from '$lib/stores/room.svelte';
 
 	import type { UserRole } from '$lib/types/auth';
+	import { leaveRoom } from '$lib/services/room.service';
 
 	let {
 		username,
@@ -16,12 +17,47 @@
 
 	let manageMembersOpen = $state(false);
 
+	let leaving = $state(false);
+
+	let error = $state('');
+
+	const canLeave = $derived(
+		roomStore.selectedRoom?.type === 'group' && roomStore.selectedRoom?.member_role !== 'owner'
+	);
+
 	const canManageMembers = $derived(
 		roomStore.selectedRoom?.type === 'group' &&
 			(userRole === 'admin' ||
 				roomStore.selectedRoom?.member_role === 'owner' ||
 				roomStore.selectedRoom?.member_role === 'admin')
 	);
+
+	const leaveCurrentRoom = async () => {
+		const room = roomStore.selectedRoom;
+
+		if (!room) return;
+
+		leaving = true;
+		error = '';
+
+		try {
+			await leaveRoom(room.id);
+
+			roomStore.remove(room.id);
+
+			const nextRoom = roomStore.selectedRoom;
+
+			if (nextRoom) {
+				chatStore.connect(nextRoom, username);
+			} else {
+				chatStore.clear();
+			}
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to leave room';
+		} finally {
+			leaving = false;
+		}
+	};
 </script>
 
 <header class="shrink-0 border-b border-gray-200 p-4">
@@ -44,6 +80,21 @@
 			>
 				Manage Members
 			</button>
+		{/if}
+
+		{#if canLeave}
+			<button
+				type="button"
+				class="rounded-xl border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+				disabled={leaving}
+				onclick={() => void leaveCurrentRoom()}
+			>
+				{leaving ? 'Leaving...' : 'Leave Group'}
+			</button>
+		{/if}
+
+		{#if error}
+			<p>{error}</p>
 		{/if}
 	</div>
 </header>

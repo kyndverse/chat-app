@@ -495,3 +495,34 @@ func (r *RoomRepository) ListMembers(
 
 	return members, nil
 }
+
+func (r *RoomRepository) RemoveMember(
+	ctx context.Context,
+	roomID int64,
+	userID int64,
+) error {
+	const query = `
+		DELETE FROM room_members
+		WHERE room_id = $1
+		  AND user_id = $2
+	`
+
+	result, err := r.db.Exec(
+		ctx,
+		query,
+		roomID,
+		userID,
+	)
+	if err != nil {
+		return fmt.Errorf(
+			"remove room member: %w",
+			err,
+		)
+	}
+
+	if result.RowsAffected() == 0 {
+		return ErrRoomMemberNotFound
+	}
+
+	return nil
+}

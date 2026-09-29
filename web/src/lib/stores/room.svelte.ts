@@ -64,6 +64,16 @@ class RoomStore {
 		}
 	}
 
+	remove(roomID: number) {
+		this.rooms = this.rooms.filter((room) => room.id !== roomID);
+
+		if (this.selectedRoom?.id === roomID) {
+			const defaultRoom = this.rooms.find((room) => room.type === 'default');
+
+			this.selectedRoom = defaultRoom ?? this.rooms[0] ?? null;
+		}
+	}
+
 	select(room: Room) {
 		this.selectedRoom = room;
 	}

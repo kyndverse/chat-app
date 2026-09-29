@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/kyndverse/chat-api/internal/auth"
+	"github.com/kyndverse/chat-api/internal/gateway/websocket"
 	"github.com/kyndverse/chat-api/internal/helper"
 	"github.com/kyndverse/chat-api/internal/model"
 	"github.com/kyndverse/chat-api/internal/repository"
@@ -17,14 +18,16 @@ import (
 type RoomController struct {
 	roomRepo *repository.RoomRepository
 	userRepo *repository.UserRepository
+	hub      *websocket.Hub
 }
 
 func NewRoomHandler(
-	roomRepo *repository.RoomRepository, userRepo *repository.UserRepository,
+	roomRepo *repository.RoomRepository, userRepo *repository.UserRepository, hub *websocket.Hub,
 ) *RoomController {
 	return &RoomController{
 		roomRepo: roomRepo,
 		userRepo: userRepo,
+		hub:      hub,
 	}
 }
 
@@ -566,6 +569,399 @@ func (h *RoomController) ListMembers(
 		http.StatusOK,
 		map[string]any{
 			"data": members,
+		},
+	)
+}
+
+func (h *RoomController) RemoveMember(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	currentUser, ok :=
+		auth.GetAuthenticatedUser(r.Context())
+
+	if !ok {
+		writeJSON(
+			w,
+			http.StatusUnauthorized,
+			map[string]any{
+				"error": "unauthorized",
+			},
+		)
+
+		return
+	}
+
+	roomID, err := strconv.ParseInt(
+		r.PathValue("roomID"),
+		10,
+		64,
+	)
+
+	if err != nil || roomID <= 0 {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "invalid room id",
+			},
+		)
+
+		return
+	}
+
+	targetUserID, err := strconv.ParseInt(
+		r.PathValue("userID"),
+		10,
+		64,
+	)
+
+	if err != nil || targetUserID <= 0 {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "invalid user id",
+			},
+		)
+
+		return
+	}
+
+	if targetUserID == currentUser.ID {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "use leave group instead",
+			},
+		)
+
+		return
+	}
+
+	room, err := h.roomRepo.FindByID(
+		r.Context(),
+		roomID,
+	)
+
+	if errors.Is(err, repository.ErrRoomNotFound) {
+		writeJSON(
+			w,
+			http.StatusNotFound,
+			map[string]any{
+				"error": "room not found",
+			},
+		)
+
+		return
+	}
+
+	if err != nil {
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	if room.Type == model.RoomTypeDefault {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "default room does not use memberships",
+			},
+		)
+
+		return
+	}
+
+	targetRole, err :=
+		h.roomRepo.FindMemberRole(
+			r.Context(),
+			roomID,
+			targetUserID,
+		)
+
+	if errors.Is(err, repository.ErrRoomMemberNotFound) {
+		writeJSON(
+			w,
+			http.StatusNotFound,
+			map[string]any{
+				"error": "member not found",
+			},
+		)
+
+		return
+	}
+
+	if err != nil {
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	/*
+		Owner tidak boleh dihapus karena group
+		nanti tidak punya owner.
+	*/
+	if targetRole == model.RoomMemberOwner {
+		writeJSON(
+			w,
+			http.StatusConflict,
+			map[string]any{
+				"error": "room owner cannot be removed",
+			},
+		)
+
+		return
+	}
+
+	/*
+		System admin boleh manage seluruh group.
+
+		Untuk user biasa:
+		owner → remove admin/member
+		admin → hanya remove member
+	*/
+	if currentUser.Role != "admin" {
+		currentRole, err :=
+			h.roomRepo.FindMemberRole(
+				r.Context(),
+				roomID,
+				currentUser.ID,
+			)
+
+		if err != nil {
+			writeJSON(
+				w,
+				http.StatusForbidden,
+				map[string]any{
+					"error": "you cannot manage this room",
+				},
+			)
+
+			return
+		}
+
+		switch currentRole {
+		case model.RoomMemberOwner:
+			// allowed
+
+		case model.RoomMemberAdmin:
+			if targetRole != model.RoomMemberUser {
+				writeJSON(
+					w,
+					http.StatusForbidden,
+					map[string]any{
+						"error": "room admin can only remove members",
+					},
+				)
+
+				return
+			}
+
+		default:
+			writeJSON(
+				w,
+				http.StatusForbidden,
+				map[string]any{
+					"error": "you cannot manage this room",
+				},
+			)
+
+			return
+		}
+	}
+
+	if err := h.roomRepo.RemoveMember(
+		r.Context(),
+		roomID,
+		targetUserID,
+	); err != nil {
+		log.Println(
+			"remove member error:",
+			err,
+		)
+
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	h.hub.KickUser(
+		roomID,
+		targetUserID,
+	)
+
+	w.WriteHeader(
+		http.StatusNoContent,
+	)
+}
+
+func (h *RoomController) Leave(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	currentUser, ok :=
+		auth.GetAuthenticatedUser(r.Context())
+
+	if !ok {
+		writeJSON(
+			w,
+			http.StatusUnauthorized,
+			map[string]any{
+				"error": "unauthorized",
+			},
+		)
+
+		return
+	}
+
+	roomID, err := strconv.ParseInt(
+		r.PathValue("roomID"),
+		10,
+		64,
+	)
+
+	if err != nil || roomID <= 0 {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "invalid room id",
+			},
+		)
+
+		return
+	}
+
+	room, err := h.roomRepo.FindByID(
+		r.Context(),
+		roomID,
+	)
+
+	if errors.Is(err, repository.ErrRoomNotFound) {
+		writeJSON(
+			w,
+			http.StatusNotFound,
+			map[string]any{
+				"error": "room not found",
+			},
+		)
+
+		return
+	}
+
+	if err != nil {
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	if room.Type == model.RoomTypeDefault {
+		writeJSON(
+			w,
+			http.StatusBadRequest,
+			map[string]any{
+				"error": "cannot leave default room",
+			},
+		)
+
+		return
+	}
+
+	role, err := h.roomRepo.FindMemberRole(
+		r.Context(),
+		roomID,
+		currentUser.ID,
+	)
+
+	if errors.Is(err, repository.ErrRoomMemberNotFound) {
+		writeJSON(
+			w,
+			http.StatusForbidden,
+			map[string]any{
+				"error": "you are not a member of this room",
+			},
+		)
+
+		return
+	}
+
+	if err != nil {
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	if role == model.RoomMemberOwner {
+		writeJSON(
+			w,
+			http.StatusConflict,
+			map[string]any{
+				"error": "room owner must transfer ownership before leaving",
+			},
+		)
+
+		return
+	}
+
+	if err := h.roomRepo.RemoveMember(
+		r.Context(),
+		roomID,
+		currentUser.ID,
+	); err != nil {
+		writeJSON(
+			w,
+			http.StatusInternalServerError,
+			map[string]any{
+				"error": "internal server error",
+			},
+		)
+
+		return
+	}
+
+	h.hub.KickUser(
+		roomID,
+		currentUser.ID,
+	)
+
+	writeJSON(
+		w,
+		http.StatusOK,
+		map[string]any{
+			"message": "left room successfully",
 		},
 	)
 }

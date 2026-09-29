@@ -2,6 +2,7 @@
 	import { addRoomMember, getRoomMembers } from '$lib/services/room.service';
 
 	import type { Room, RoomMember } from '$lib/types/room';
+	import { removeRoomMember } from '$lib/services/room.service';
 
 	let {
 		open,
@@ -23,6 +24,8 @@
 	let error = $state('');
 
 	let loadedRoomID = $state<number | null>(null);
+
+	let removingUserID = $state<number | null>(null);
 
 	const loadMembers = async () => {
 		if (!room) return;
@@ -78,6 +81,24 @@
 		}
 	};
 
+	const removeMember = async (member: RoomMember) => {
+		if (!room) return;
+
+		removingUserID = member.user_id;
+
+		error = '';
+
+		try {
+			await removeRoomMember(room.id, member.user_id);
+
+			members = members.filter((item) => item.user_id !== member.user_id);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to remove member';
+		} finally {
+			removingUserID = null;
+		}
+	};
+
 	const close = () => {
 		if (adding) return;
 
@@ -120,13 +141,26 @@
 							<div
 								class="flex items-center justify-between rounded-xl border border-gray-200 px-3 py-2"
 							>
-								<span class="text-sm font-medium">
-									{member.username}
-								</span>
+								<div>
+									<p class="text-sm font-medium">
+										{member.username}
+									</p>
 
-								<span class="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-500">
-									{member.role}
-								</span>
+									<p class="text-xs text-gray-400">
+										{member.role}
+									</p>
+								</div>
+
+								{#if member.role !== 'owner'}
+									<button
+										type="button"
+										class="text-xs text-red-600 hover:underline disabled:opacity-50"
+										disabled={removingUserID === member.user_id}
+										onclick={() => void removeMember(member)}
+									>
+										{removingUserID === member.user_id ? 'Removing...' : 'Remove'}
+									</button>
+								{/if}
 							</div>
 						{/each}
 					</div>

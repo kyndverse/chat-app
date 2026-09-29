@@ -94,5 +94,23 @@ func NewRouter(
 		),
 	)
 
+	mux.Handle(
+		"POST /api/rooms/{roomID}/leave",
+		middleware.AuthMiddleware(
+			authUsecase,
+			http.HandlerFunc(roomContoller.Leave),
+		),
+	)
+
+	mux.Handle(
+		"DELETE /api/rooms/{roomID}/members/{userID}",
+		middleware.AuthMiddleware(
+			authUsecase,
+			http.HandlerFunc(
+				roomContoller.RemoveMember,
+			),
+		),
+	)
+
 	return middleware.CORSMiddleware(mux)
 }

@@ -91,3 +91,29 @@ export async function addRoomMember(roomID: number, username: string): Promise<R
 
 	return (result as AddMemberResponse).data;
 }
+
+export async function removeRoomMember(roomID: number, userID: number): Promise<void> {
+	const response = await fetch(`${API_URL}/api/rooms/${roomID}/members/${userID}`, {
+		method: 'DELETE',
+		credentials: 'include'
+	});
+
+	if (!response.ok) {
+		const result = await response.json();
+
+		throw new Error(result.error ?? 'Failed to remove member');
+	}
+}
+
+export async function leaveRoom(roomID: number): Promise<void> {
+	const response = await fetch(`${API_URL}/api/rooms/${roomID}/leave`, {
+		method: 'POST',
+		credentials: 'include'
+	});
+
+	const result = await response.json();
+
+	if (!response.ok) {
+		throw new Error(result.error ?? 'Failed to leave room');
+	}
+}

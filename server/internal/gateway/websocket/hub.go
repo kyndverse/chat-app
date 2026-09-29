@@ -13,11 +13,17 @@ type BroadcastMessage struct {
 	Message []byte
 }
 
+type KickRequest struct {
+	RoomID int64
+	UserID int64
+}
+
 type Hub struct {
 	rooms      map[int64]*LiveRoom
 	register   chan *Client
 	unregister chan *Client
 	broadcast  chan BroadcastMessage
+	kick       chan KickRequest
 }
 
 func NewHub() *Hub {
@@ -26,6 +32,7 @@ func NewHub() *Hub {
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 		broadcast:  make(chan BroadcastMessage),
+		kick:       make(chan KickRequest, 32),
 	}
 }
 
@@ -140,6 +147,58 @@ func (h *Hub) Run() {
 					)
 				}
 			}
+
+		case request := <-h.kick:
+			room, exists := h.rooms[request.RoomID]
+
+			if !exists {
+				continue
+			}
+
+			removed := false
+
+			for client := range room.clients {
+				if client.userID != request.UserID {
+					continue
+				}
+
+				delete(
+					room.clients,
+					client,
+				)
+
+				close(client.send)
+
+				removed = true
+			}
+
+			if !removed {
+				continue
+			}
+
+			if len(room.clients) == 0 {
+				delete(
+					h.rooms,
+					request.RoomID,
+				)
+
+				continue
+			}
+
+			usersMessage := model.OutgoingMessage{
+				Type:  "user_left",
+				Users: getRoomUsers(room),
+			}
+
+			payload, err := json.Marshal(usersMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
+			h.Broadcast(
+				request.RoomID,
+				payload,
+			)
 		}
 	}
 }
@@ -191,5 +250,15 @@ func broadcastToRoom(room *LiveRoom, payload []byte) {
 			close(client.send)
 			delete(room.clients, client)
 		}
+	}
+}
+
+func (h *Hub) KickUser(
+	roomID int64,
+	userID int64,
+) {
+	h.kick <- KickRequest{
+		RoomID: roomID,
+		UserID: userID,
 	}
 }

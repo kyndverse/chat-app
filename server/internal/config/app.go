@@ -30,7 +30,7 @@ func Bootstrap(config *BootstrapConfig) {
 
 	authController := httpdelivery.NewAuthController(authUsecase)
 	messageController := httpdelivery.NewMessageController(messageUsecase, roomRepo)
-	roomController := httpdelivery.NewRoomHandler(roomRepo, userRepo)
+	roomController := httpdelivery.NewRoomHandler(roomRepo, userRepo, hub)
 	webSocketHandler := httpdelivery.NewWebSocketHandler(hub, messageUsecase, authUsecase, roomRepo)
 
 	router := route.NewRouter(authController, messageController, webSocketHandler, authUsecase, roomController)
