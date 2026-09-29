@@ -4,6 +4,7 @@
 
 	import type { UserRole } from '$lib/types/auth';
 	import type { Room } from '$lib/types/room';
+	import CreateRoomModal from './CreateRoomModal.svelte';
 
 	let {
 		username,
@@ -12,6 +13,8 @@
 		username: string;
 		userRole: UserRole;
 	} = $props();
+
+	let createModalOpen = $state(false);
 
 	const selectRoom = (room: Room) => {
 		if (roomStore.selectedRoom?.id === room.id && chatStore.connected) {
@@ -42,6 +45,7 @@
 					type="button"
 					class="rounded-lg border border-gray-300 px-2 py-1 text-sm hover:bg-gray-50"
 					title="Create group"
+					onclick={() => createModalOpen = true}
 				>
 					+
 				</button>
@@ -81,3 +85,12 @@
 		</div>
 	</div>
 </aside>
+<CreateRoomModal
+	open={createModalOpen}
+	onclose={() => (createModalOpen = false)}
+	oncreated={(room) => {
+		roomStore.select(room);
+
+		chatStore.connect(room, username);
+	}}
+/>

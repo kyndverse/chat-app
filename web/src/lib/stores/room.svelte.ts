@@ -1,4 +1,4 @@
-import { getRooms } from '$lib/services/room.service';
+import { createRoom, getRooms } from '$lib/services/room.service';
 
 import type { Room } from '$lib/types/room';
 
@@ -8,6 +8,8 @@ class RoomStore {
 	selectedRoom = $state<Room | null>(null);
 
 	loading = $state(false);
+
+	creating = $state(false);
 
 	error = $state('');
 
@@ -34,6 +36,31 @@ class RoomStore {
 			this.selectedRoom = null;
 		} finally {
 			this.loading = false;
+		}
+	}
+
+	async create(name: string): Promise<Room> {
+		this.creating = true;
+		this.error = '';
+
+		try {
+			const room = await createRoom(name);
+
+			/*
+			 * Tidak perlu refetch seluruh list.
+			 * Backend sudah mengembalikan room.
+			 */
+			this.rooms = [...this.rooms, room];
+
+			return room;
+		} catch (error) {
+			const message = error instanceof Error ? error.message : 'Failed to create room';
+
+			this.error = message;
+
+			throw error;
+		} finally {
+			this.creating = false;
 		}
 	}
 
