@@ -25,20 +25,24 @@ func Bootstrap(config *BootstrapConfig) {
 	// Setup repository
 	userRepository := repository.NewUserRepository(config.Log)
 	sessionRepository := repository.NewSessionRepository(config.Log, config.DB)
+	messageRepository := repository.NewMessageRepository(config.Log)
 
 	// Setup usecase
 	authUseCase := usecase.NewAuthUseCase(config.DB, config.Log, userRepository, sessionRepository, config.Validate)
+	messageUseCase := usecase.NewMessageUseCase(config.DB, config.Log, messageRepository, userRepository, config.Validate)
 
 	// Setup controller
 	authController := http.NewAuthController(config.Log, authUseCase)
+	messageController := http.NewMessageController(config.Log, messageUseCase)
 
 	// setup middleware
 	authMiddleware := middleware.NewAuthMiddleware(sessionRepository)
 
 	routeConfig := route.RouteConfig{
-		App:            config.App,
-		AuthMiddleware: authMiddleware,
-		AuthController: authController,
+		App:               config.App,
+		AuthMiddleware:    authMiddleware,
+		AuthController:    authController,
+		MessageController: messageController,
 	}
 
 	routeConfig.Setup()
