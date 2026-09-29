@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/sha256"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/kyndverse/chat-api/internal/auth"
 	"github.com/kyndverse/chat-api/internal/repository"
@@ -17,13 +19,14 @@ func NewAuthMiddleware(sessionRepository *repository.SessionRepository) *AuthMid
 }
 
 func (m *AuthMiddleware) Authenticate(c fiber.Ctx) error {
-	sessionID := c.Cookies("session_id")
+	token := c.Cookies("session_id")
 
-	if sessionID == "" {
+	if token == "" {
 		return fiber.ErrUnauthorized
 	}
 
-	session, err := m.sessionRepository.FindBySessionID(c.Context(), sessionID)
+	hash := sha256.Sum256([]byte(token))
+	session, err := m.sessionRepository.FindByTokenHash(c.Context(), hash[:])
 	if err != nil {
 		return fiber.ErrUnauthorized
 	}

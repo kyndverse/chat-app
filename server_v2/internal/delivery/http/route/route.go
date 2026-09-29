@@ -18,9 +18,13 @@ func (c *RouteConfig) Setup() {
 }
 
 func (c *RouteConfig) SetupGuestRoute() {
-	c.App.Post("api/auth/register", c.AuthController.Register)
+	c.App.Post("/api/auth/register", c.AuthController.Register)
+	c.App.Post("/api/auth/login", c.AuthController.Login)
 }
 
 func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Use(c.AuthMiddleware.Authenticate)
+
+	c.App.Post("/api/auth/logout", c.AuthController.Logout)
+	c.App.Get("/api/auth/me", c.AuthController.Me)
 }
