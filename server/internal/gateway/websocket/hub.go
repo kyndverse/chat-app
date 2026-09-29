@@ -1,9 +1,11 @@
 package websocket
 
 import (
+	"encoding/json"
 	"log"
 
 	"github.com/gorilla/websocket"
+	"github.com/kyndverse/chat-api/internal/model"
 )
 
 type BroadcastMessage struct {
@@ -52,6 +54,26 @@ func (h *Hub) Run() {
 				len(room.clients),
 			)
 
+			joinedMessage := model.OutgoingMessage{
+				Type:     "user_joined",
+				Username: client.username,
+			}
+
+			payload, err := json.Marshal(joinedMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
+			usersMessage := model.OutgoingMessage{
+				Type:  "users",
+				Users: getRoomUsers(room),
+			}
+
+			payload, err = json.Marshal(usersMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
+
 		case client := <-h.unregister:
 			room, exists := h.rooms[client.roomID]
 
@@ -70,13 +92,31 @@ func (h *Hub) Run() {
 
 			close(client.send)
 
-			// user_left event seperti yang sudah kita punya.
+			leftMessage := model.OutgoingMessage{
+				Type:     "user_left",
+				Username: client.username,
+			}
+
+			payload, err := json.Marshal(leftMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
+			}
 
 			if len(room.clients) == 0 {
 				delete(
 					h.rooms,
 					client.roomID,
 				)
+			}
+
+			usersMessage := model.OutgoingMessage{
+				Type:  "users",
+				Users: getRoomUsers(room),
+			}
+
+			payload, err = json.Marshal(usersMessage)
+			if err == nil {
+				broadcastToRoom(room, payload)
 			}
 
 		case broadcast := <-h.broadcast:
@@ -133,3 +173,23 @@ func (h *Hub) Register(client *Client) {
 	h.register <- client
 }
 
+func getRoomUsers(room *LiveRoom) []string {
+	users := make([]string, 0, len(room.clients))
+
+	for client := range room.clients {
+		users = append(users, client.username)
+	}
+
+	return users
+}
+
+func broadcastToRoom(room *LiveRoom, payload []byte) {
+	for client := range room.clients {
+		select {
+		case client.send <- payload:
+		default:
+			close(client.send)
+			delete(room.clients, client)
+		}
+	}
+}
