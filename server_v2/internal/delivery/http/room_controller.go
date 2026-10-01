@@ -43,3 +43,18 @@ func (r *RoomController) CreateGroup(ctx fiber.Ctx) error {
 
 	return ctx.Status(http.StatusCreated).JSON(response)
 }
+
+func (r *RoomController) ListForUser(ctx fiber.Ctx) error {
+	userID := auth.GetUserID(ctx)
+
+	list, err := r.RoomUseCase.ListForUser(ctx.Context(), userID)
+	if err != nil {
+		return err
+	}
+
+	response := model.WebResponse[[]model.RoomListItem]{
+		Data: list,
+	}
+
+	return ctx.Status(http.StatusOK).JSON(response)
+}

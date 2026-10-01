@@ -80,3 +80,21 @@ func (r *RoomUseCase) CreateGroup(ctx context.Context, request *model.CreateGrou
 
 	return response, nil
 }
+
+func (r *RoomUseCase) ListForUser(ctx context.Context, UserID int64) ([]model.RoomListItem, error) {
+	tx := r.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	var rooms []model.RoomListItem
+	if err := r.RoomRepo.ListForUser(tx, UserID, &rooms); err != nil {
+		r.Log.WithError(err).Error("error find user room")
+		return nil, err
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		r.Log.WithError(err).Error("error find user room")
+		return nil, err
+	}
+
+	return rooms, nil
+}

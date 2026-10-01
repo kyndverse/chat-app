@@ -31,5 +31,6 @@ func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Get("/api/auth/me", c.AuthController.Me)
 
 	c.App.Post("/api/rooms", c.RoomController.CreateGroup)
+	c.App.Get("/api/rooms", c.RoomController.ListForUser)
 	c.App.Get("/api/rooms/:roomID/messages", c.MessageController.Search)
 }
