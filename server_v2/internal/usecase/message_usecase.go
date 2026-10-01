@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/kyndverse/chat-api/internal/domain/entity"
@@ -11,21 +12,25 @@ import (
 	"gorm.io/gorm"
 )
 
+type Broadcast func(roomID int64, payload []byte)
+
 type MessageUseCase struct {
 	DB          *gorm.DB
 	Log         *logrus.Logger
 	MessageRepo *repository.MessageRepository
 	UserRepo    *repository.UserRepository
 	Validate    *validator.Validate
+	Broadcast   Broadcast
 }
 
-func NewMessageUseCase(db *gorm.DB, Log *logrus.Logger, messageRepository *repository.MessageRepository, userRepository *repository.UserRepository, validate *validator.Validate) *MessageUseCase {
+func NewMessageUseCase(db *gorm.DB, Log *logrus.Logger, messageRepository *repository.MessageRepository, userRepository *repository.UserRepository, validate *validator.Validate, broadcast Broadcast) *MessageUseCase {
 	return &MessageUseCase{
 		DB:          db,
 		Log:         Log,
 		MessageRepo: messageRepository,
 		UserRepo:    userRepository,
 		Validate:    validate,
+		Broadcast:   broadcast,
 	}
 }
 
@@ -92,4 +97,32 @@ func (m *MessageUseCase) Search(ctx context.Context, request *model.SearchMessag
 		return nil, err
 	}
 	return messages, nil
+}
+
+func (m *MessageUseCase) TypingStart(roomID int64, username string) {
+	message := model.OutgoingMessage{
+		Type:     "typing_start",
+		Username: username,
+	}
+
+	payload, err := json.Marshal(message)
+	if err != nil {
+		return
+	}
+
+	m.Broadcast(roomID, payload)
+}
+
+func (m *MessageUseCase) TypingStop(roomID int64, username string) {
+	message := model.OutgoingMessage{
+		Type:     "typing_stop",
+		Username: username,
+	}
+
+	payload, err := json.Marshal(message)
+	if err != nil {
+		return
+	}
+
+	m.Broadcast(roomID, payload)
 }

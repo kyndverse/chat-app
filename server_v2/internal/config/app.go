@@ -6,6 +6,7 @@ import (
 	"github.com/kyndverse/chat-api/internal/delivery/http"
 	"github.com/kyndverse/chat-api/internal/delivery/http/middleware"
 	"github.com/kyndverse/chat-api/internal/delivery/http/route"
+	"github.com/kyndverse/chat-api/internal/gateway/websocket"
 	"github.com/kyndverse/chat-api/internal/repository"
 	"github.com/kyndverse/chat-api/internal/usecase"
 	"github.com/sirupsen/logrus"
@@ -22,6 +23,9 @@ type BootstrapConfig struct {
 }
 
 func Bootstrap(config *BootstrapConfig) {
+	hub := websocket.NewHub()
+	go hub.Run()
+
 	// Setup repository
 	userRepository := repository.NewUserRepository(config.Log)
 	sessionRepository := repository.NewSessionRepository(config.Log, config.DB)
@@ -29,7 +33,7 @@ func Bootstrap(config *BootstrapConfig) {
 
 	// Setup usecase
 	authUseCase := usecase.NewAuthUseCase(config.DB, config.Log, userRepository, sessionRepository, config.Validate)
-	messageUseCase := usecase.NewMessageUseCase(config.DB, config.Log, messageRepository, userRepository, config.Validate)
+	messageUseCase := usecase.NewMessageUseCase(config.DB, config.Log, messageRepository, userRepository, config.Validate, hub.Broadcast)
 
 	// Setup controller
 	authController := http.NewAuthController(config.Log, authUseCase)
