@@ -10,6 +10,7 @@ type RouteConfig struct {
 	App               *fiber.App
 	AuthController    *http.AuthController
 	MessageController *http.MessageController
+	RoomController    *http.RoomController
 	AuthMiddleware    *middleware.AuthMiddleware
 }
 
@@ -29,5 +30,6 @@ func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Post("/api/auth/logout", c.AuthController.Logout)
 	c.App.Get("/api/auth/me", c.AuthController.Me)
 
+	c.App.Post("/api/rooms", c.RoomController.CreateGroup)
 	c.App.Get("/api/rooms/:roomID/messages", c.MessageController.Search)
 }
