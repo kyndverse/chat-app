@@ -31,6 +31,7 @@ func (r *RoomMemberController) AddMember(ctx fiber.Ctx) error {
 
 	roomID, err := strconv.ParseInt(ctx.Params("roomID"), 10, 64)
 	if err != nil {
+		r.Log.WithError(err).Error("error parsing params")
 		return err
 	}
 
@@ -46,4 +47,23 @@ func (r *RoomMemberController) AddMember(ctx fiber.Ctx) error {
 	}
 
 	return ctx.Status(http.StatusCreated).JSON(response)
+}
+
+func (r *RoomMemberController) ListMembers(ctx fiber.Ctx) error {
+	roomID, err := strconv.ParseInt(ctx.Params("roomID"), 10, 64)
+	if err != nil {
+		r.Log.WithError(err).Error("error parsing params")
+		return err
+	}
+
+	result, err := r.RoomMemberUseCase.ListMembers(ctx.Context(), roomID)
+	if err != nil {
+		return err
+	}
+
+	response := model.WebResponse[[]model.RoomMemberResponse]{
+		Data: result,
+	}
+
+	return ctx.Status(http.StatusOK).JSON(response)
 }

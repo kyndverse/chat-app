@@ -87,3 +87,21 @@ func (m *RoomMemberUseCase) AddMember(ctx context.Context, request *model.AddRoo
 
 	return response, nil
 }
+
+func (m *RoomMemberUseCase) ListMembers(ctx context.Context, roomID int64) ([]model.RoomMemberResponse, error) {
+	tx := m.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	members := make([]model.RoomMemberResponse, 0)
+	if err := m.RoomMemberRepo.FindMembers(tx, roomID, &members); err != nil {
+		m.Log.WithError(err).Error("error finding room members")
+		return nil, err
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		m.Log.WithError(err).Error("error finding room members")
+		return nil, err
+	}
+
+	return members, nil
+}
