@@ -44,8 +44,10 @@ func (a *AuthUseCase) Register(ctx context.Context, request *model.RegisterUserR
 		return nil, err
 	}
 
-	user := new(entity.User)
-	err := a.UserRepo.FindByUsername(tx, user, request.Username)
+	user := &entity.User{
+		Username: request.Username,
+	}
+	err := a.UserRepo.FindByUsername(tx, user)
 
 	if err == nil {
 		a.Log.Warn("user with this username already exists")
@@ -92,8 +94,10 @@ func (a *AuthUseCase) Login(ctx context.Context, request *model.LoginRequest) (*
 		return nil, "", err
 	}
 
-	user := new(entity.User)
-	if err := a.UserRepo.FindByUsername(tx, user, request.Username); err != nil {
+	user := &entity.User{
+		Username: request.Username,
+	}
+	if err := a.UserRepo.FindByUsername(tx, user); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			a.Log.WithError(err).Warn("username not found")
 			return nil, "", domain.NewError(domain.ErrorUnauthorized, "username or password wrong")

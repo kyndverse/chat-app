@@ -17,6 +17,6 @@ func NewUserRepository(logger *logrus.Logger) *UserRepository {
 	}
 }
 
-func (u *UserRepository) FindByUsername(db *gorm.DB, user *entity.User, username string) error {
-	return db.Where("username = ?", username).First(user).Error
+func (u *UserRepository) FindByUsername(db *gorm.DB, user *entity.User) error {
+	return db.Where("username = ?", user.Username).First(user).Error
 }
