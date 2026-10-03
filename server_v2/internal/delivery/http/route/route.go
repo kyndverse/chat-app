@@ -7,11 +7,12 @@ import (
 )
 
 type RouteConfig struct {
-	App               *fiber.App
-	AuthController    *http.AuthController
-	MessageController *http.MessageController
-	RoomController    *http.RoomController
-	AuthMiddleware    *middleware.AuthMiddleware
+	App                  *fiber.App
+	AuthController       *http.AuthController
+	MessageController    *http.MessageController
+	RoomController       *http.RoomController
+	RoomMemberController *http.RoomMemberController
+	AuthMiddleware       *middleware.AuthMiddleware
 }
 
 func (c *RouteConfig) Setup() {
@@ -33,4 +34,5 @@ func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Post("/api/rooms", c.RoomController.CreateGroup)
 	c.App.Get("/api/rooms", c.RoomController.ListForUser)
 	c.App.Get("/api/rooms/:roomID/messages", c.MessageController.Search)
+	c.App.Post("/api/rooms/:roomID/members", c.RoomMemberController.AddMember)
 }

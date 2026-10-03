@@ -37,21 +37,24 @@ func Bootstrap(config *BootstrapConfig) {
 	authUseCase := usecase.NewAuthUseCase(config.DB, config.Log, userRepository, sessionRepository, config.Validate)
 	messageUseCase := usecase.NewMessageUseCase(config.DB, config.Log, messageRepository, userRepository, config.Validate, hub.Broadcast)
 	roomUseCase := usecase.NewRoomUseCase(config.DB, config.Log, roomRepository, roomMemberRepository, config.Validate)
+	roomMemberUseCase := usecase.NewRoomMemberUseCase(config.DB, config.Log, roomRepository, roomMemberRepository, userRepository, config.Validate)
 
 	// Setup controller
 	authController := http.NewAuthController(config.Log, authUseCase)
 	messageController := http.NewMessageController(config.Log, messageUseCase)
 	roomController := http.NewRoomController(config.Log, roomUseCase)
+	roomMemberController := http.NewRoomMemberController(config.Log, roomMemberUseCase)
 
 	// setup middleware
 	authMiddleware := middleware.NewAuthMiddleware(sessionRepository)
 
 	routeConfig := route.RouteConfig{
-		App:               config.App,
-		AuthMiddleware:    authMiddleware,
-		AuthController:    authController,
-		MessageController: messageController,
-		RoomController:    roomController,
+		App:                  config.App,
+		AuthMiddleware:       authMiddleware,
+		AuthController:       authController,
+		MessageController:    messageController,
+		RoomController:       roomController,
+		RoomMemberController: roomMemberController,
 	}
 
 	routeConfig.Setup()
