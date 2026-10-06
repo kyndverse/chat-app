@@ -53,3 +53,7 @@ func (r *RoomMemberRepository) FindMembers(db *gorm.DB, roomID int64, members *[
 
 	return nil
 }
+
+func (r *RoomMemberRepository) RemoveMember(db *gorm.DB, roomID int64, userID int64) error {
+	return db.Where("user_id = ? AND room_id = ?", userID, roomID).Delete(&entity.RoomMember{}).Error
+}

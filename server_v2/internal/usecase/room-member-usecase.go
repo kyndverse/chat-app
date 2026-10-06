@@ -7,6 +7,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/kyndverse/chat-api/internal/domain"
 	"github.com/kyndverse/chat-api/internal/domain/entity"
+	"github.com/kyndverse/chat-api/internal/gateway/websocket"
 	"github.com/kyndverse/chat-api/internal/model"
 	"github.com/kyndverse/chat-api/internal/repository"
 	"github.com/sirupsen/logrus"
@@ -20,9 +21,10 @@ type RoomMemberUseCase struct {
 	RoomMemberRepo *repository.RoomMemberRepository
 	UserRepo       *repository.UserRepository
 	Validate       *validator.Validate
+	Hub            *websocket.Hub
 }
 
-func NewRoomMemberUseCase(db *gorm.DB, logger *logrus.Logger, roomRepository *repository.RoomRepository, roomMemberRepository *repository.RoomMemberRepository, userRepository *repository.UserRepository, validate *validator.Validate,
+func NewRoomMemberUseCase(db *gorm.DB, logger *logrus.Logger, roomRepository *repository.RoomRepository, roomMemberRepository *repository.RoomMemberRepository, userRepository *repository.UserRepository, validate *validator.Validate, hub *websocket.Hub,
 ) *RoomMemberUseCase {
 	return &RoomMemberUseCase{
 		DB:             db,
@@ -31,6 +33,7 @@ func NewRoomMemberUseCase(db *gorm.DB, logger *logrus.Logger, roomRepository *re
 		RoomMemberRepo: roomMemberRepository,
 		UserRepo:       userRepository,
 		Validate:       validate,
+		Hub:            hub,
 	}
 }
 
@@ -104,4 +107,30 @@ func (m *RoomMemberUseCase) ListMembers(ctx context.Context, roomID int64) ([]mo
 	}
 
 	return members, nil
+}
+
+func (m *RoomMemberUseCase) LeaveMember(ctx context.Context, roomID int64, userID int64) error {
+	tx := m.DB.WithContext(ctx).Begin()
+	defer tx.Rollback()
+
+	if err := m.RoomRepo.FindById(tx, &entity.Room{}, roomID); err != nil {
+		m.Log.WithError(err).Error("error finding room")
+		if errors.Is(gorm.ErrRecordNotFound, err) {
+			return domain.NewError(domain.ErrorNotFound, "room not found")
+		}
+	}
+
+	if err := m.RoomMemberRepo.RemoveMember(tx, roomID, userID); err != nil {
+		m.Log.WithError(err).Error("error removing member")
+		return err
+	}
+
+	m.Hub.KickUser(roomID, userID)
+
+	if err := tx.Commit().Error; err != nil {
+		m.Log.WithError(err).Error("error leave room")
+		return err
+	}
+
+	return nil
 }

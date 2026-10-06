@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/kyndverse/chat-api/internal/auth"
 	"github.com/kyndverse/chat-api/internal/model"
 	"github.com/kyndverse/chat-api/internal/usecase"
 	"github.com/sirupsen/logrus"
@@ -63,6 +64,26 @@ func (r *RoomMemberController) ListMembers(ctx fiber.Ctx) error {
 
 	response := model.WebResponse[[]model.RoomMemberResponse]{
 		Data: result,
+	}
+
+	return ctx.Status(http.StatusOK).JSON(response)
+}
+
+func (r *RoomMemberController) LeaveMember(ctx fiber.Ctx) error {
+	roomID, err := strconv.ParseInt(ctx.Params("roomID"), 10, 64)
+	if err != nil {
+		r.Log.WithError(err).Error("error parsing params")
+		return err
+	}
+
+	userId := auth.GetUserID(ctx)
+
+	if err := r.RoomMemberUseCase.LeaveMember(ctx.Context(), roomID, userId); err != nil {
+		return err
+	}
+
+	response := model.WebResponse[string]{
+		Message: "Leave room successfully!",
 	}
 
 	return ctx.Status(http.StatusOK).JSON(response)
