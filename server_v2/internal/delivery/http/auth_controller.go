@@ -67,7 +67,7 @@ func (a *AuthController) Login(c fiber.Ctx) error {
 		Data: user,
 	}
 
-	return c.Status(http.StatusCreated).JSON(response)
+	return c.Status(http.StatusOK).JSON(response)
 }
 
 func (a *AuthController) Logout(c fiber.Ctx) error {
