@@ -88,3 +88,27 @@ func (r *RoomMemberController) LeaveMember(ctx fiber.Ctx) error {
 
 	return ctx.Status(http.StatusOK).JSON(response)
 }
+
+func (r *RoomMemberController) KickMember(ctx fiber.Ctx) error {
+	roomID, err := strconv.ParseInt(ctx.Params("roomID"), 10, 64)
+	if err != nil {
+		r.Log.WithError(err).Error("error parsing params")
+		return err
+	}
+
+	userID, err := strconv.ParseInt(ctx.Params("userID"), 10, 64)
+	if err != nil {
+		r.Log.WithError(err).Error("error parsing params")
+		return err
+	}
+
+	if err := r.RoomMemberUseCase.LeaveMember(ctx.Context(), roomID, userID); err != nil {
+		return err
+	}
+
+	response := model.WebResponse[bool]{
+		Message: "Kick User successfully!",
+	}
+
+	return ctx.Status(http.StatusOK).JSON(response)
+}

@@ -37,4 +37,5 @@ func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Post("/api/rooms/:roomID/members", c.RoomMemberController.AddMember)
 	c.App.Get("/api/rooms/:roomID/members", c.RoomMemberController.ListMembers)
 	c.App.Post("/api/rooms/:roomID/leave", c.RoomMemberController.LeaveMember)
+	c.App.Delete("/api/rooms/:roomID/members/:userID", c.RoomMemberController.KickMember)
 }
