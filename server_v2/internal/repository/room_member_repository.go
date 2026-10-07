@@ -22,6 +22,18 @@ func (m *RoomMemberRepository) FindMemberRole(db *gorm.DB, entity *entity.RoomMe
 	return db.Where("room_id = ? AND user_id = ?", entity.RoomID, entity.UserID).Take(entity).Select("Role").Error
 }
 
+func (r *RoomMemberRepository) FindByRoomAndUser(
+	db *gorm.DB,
+	roomMember *entity.RoomMember,
+	roomID int64,
+	userID int64,
+) error {
+	return db.
+		Where("room_id = ? AND user_id = ?", roomID, userID).
+		First(roomMember).
+		Error
+}
+
 func (r *RoomMemberRepository) FindMembers(db *gorm.DB, roomID int64, members *[]model.RoomMemberResponse) error {
 	err := db.
 		Table("room_members AS rm").

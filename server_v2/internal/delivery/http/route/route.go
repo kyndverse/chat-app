@@ -1,6 +1,7 @@
 package route
 
 import (
+	"github.com/gofiber/contrib/v3/websocket"
 	"github.com/gofiber/fiber/v3"
 	"github.com/kyndverse/chat-api/internal/delivery/http"
 	"github.com/kyndverse/chat-api/internal/delivery/http/middleware"
@@ -12,7 +13,9 @@ type RouteConfig struct {
 	MessageController    *http.MessageController
 	RoomController       *http.RoomController
 	RoomMemberController *http.RoomMemberController
+	WebSocketHandler     *http.WebSocketHandler
 	AuthMiddleware       *middleware.AuthMiddleware
+	WebSocketMiddleware  *middleware.WebSocketMiddleware
 }
 
 func (c *RouteConfig) Setup() {
@@ -27,6 +30,8 @@ func (c *RouteConfig) SetupGuestRoute() {
 
 func (c *RouteConfig) SetupAuthRoute() {
 	c.App.Use(c.AuthMiddleware.Authenticate)
+
+	c.App.Get("/ws", c.WebSocketMiddleware.Authorize, websocket.New(c.WebSocketHandler.Handle))
 
 	c.App.Post("/api/auth/logout", c.AuthController.Logout)
 	c.App.Get("/api/auth/me", c.AuthController.Me)

@@ -38,6 +38,7 @@ func Bootstrap(config *BootstrapConfig) {
 	messageUseCase := usecase.NewMessageUseCase(config.DB, config.Log, messageRepository, userRepository, config.Validate, hub.Broadcast)
 	roomUseCase := usecase.NewRoomUseCase(config.DB, config.Log, roomRepository, roomMemberRepository, config.Validate)
 	roomMemberUseCase := usecase.NewRoomMemberUseCase(config.DB, config.Log, roomRepository, roomMemberRepository, userRepository, config.Validate, hub)
+	webSocketUseCase := usecase.NewWebSocketUseCase(config.DB, config.Log, roomRepository, roomMemberRepository, userRepository)
 
 	// Setup controller
 	authController := http.NewAuthController(config.Log, authUseCase)
@@ -45,16 +46,22 @@ func Bootstrap(config *BootstrapConfig) {
 	roomController := http.NewRoomController(config.Log, roomUseCase)
 	roomMemberController := http.NewRoomMemberController(config.Log, roomMemberUseCase)
 
+	// Websocket
+	websocketHandler := http.NewWebSocketHandler(hub, messageUseCase)
+
 	// setup middleware
 	authMiddleware := middleware.NewAuthMiddleware(sessionRepository)
+	websocketMiddleware := middleware.NewWebSocketMiddleware(webSocketUseCase)
 
 	routeConfig := route.RouteConfig{
 		App:                  config.App,
 		AuthMiddleware:       authMiddleware,
+		WebSocketMiddleware:  websocketMiddleware,
 		AuthController:       authController,
 		MessageController:    messageController,
 		RoomController:       roomController,
 		RoomMemberController: roomMemberController,
+		WebSocketHandler:     websocketHandler,
 	}
 
 	routeConfig.Setup()
