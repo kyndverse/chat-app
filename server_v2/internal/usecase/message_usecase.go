@@ -74,6 +74,23 @@ func (m *MessageUseCase) CreateMessage(ctx context.Context, request *model.Creat
 		CreatedAt:      message.CreatedAt,
 	}
 
+	outgoing := &model.OutgoingMessage{
+		Type:      "message",
+		ID:        response.ID,
+		Username:  response.SenderUsername,
+		Content:   response.Content,
+		CreatedAt: response.CreatedAt,
+	}
+
+	payload, err := json.Marshal(outgoing)
+	if err != nil {
+		m.Log.WithError(err).Error("error marshaling websocket message")
+
+		return nil, err
+	}
+
+	m.Broadcast(response.RoomID, payload)
+
 	return response, nil
 }
 
