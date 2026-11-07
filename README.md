@@ -7,7 +7,6 @@ A desktop chat application built with Go and Svelte + Tauri.
 This project is a modern desktop chat application featuring:
 - **Backend**: Go API with clean architecture (version 2)
 - **Frontend**: Svelte + Tauri desktop application
-- **Architecture**: Layered clean architecture with separation of concerns
 
 ## Key Features
 
@@ -115,12 +114,9 @@ bun run tauri  # macOS/Windows/Linux packaging
 ## Future Improvements
 
 1. Add comprehensive test coverage
-2. API documentation
-3. Docker support
-4. CI/CD automation
-5. Monitoring and logging
-6. Security audits
-
-## License
-
-This project is part of a larger development effort.
+2. Authorization
+3. API documentation
+4. Docker support
+5. CI/CD automation
+6. Monitoring and logging
+7. Security audits
