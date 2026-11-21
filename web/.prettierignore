@@ -7,3 +7,7 @@ bun.lockb
 
 # Miscellaneous
 /static/
+/build/
+/.svelte-kit/
+/src-tauri/target/
+

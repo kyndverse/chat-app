@@ -14,29 +14,35 @@
 		username: string;
 		userRole: UserRole;
 	} = $props();
+
+	let showOnlineUsers = $state(true);
+
+	const toggleOnlineUsers = () => {
+		showOnlineUsers = !showOnlineUsers;
+	};
 </script>
 
 <div
-	class="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_220px]"
+	class="flex h-full min-h-0 flex-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs"
 >
-	<RoomSidebar
-		{username}
-		{userRole}
-	/>
+	<!-- Left: Channels / Rooms Sidebar -->
+	<div class="w-64 shrink-0 sm:w-72">
+		<RoomSidebar {username} {userRole} />
+	</div>
 
-	<section
-		class="flex h-[75vh] min-h-125 max-h-187.5 min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm"
-	>
-		<ChatHeader {username} {userRole}/>
+	<!-- Center: Main Chat Area -->
+	<section class="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-50/50">
+		<ChatHeader {username} {userRole} {showOnlineUsers} ontoggleOnlineUsers={toggleOnlineUsers} />
 
-		<ChatMessages
-			currentUsername={username}
-		/>
+		<ChatMessages currentUsername={username} />
 
 		<MessageInput />
 	</section>
 
-	<OnlineUsers
-		currentUsername={username}
-	/>
+	<!-- Right: Online Users Drawer -->
+	{#if showOnlineUsers}
+		<div class="hidden w-60 shrink-0 md:block">
+			<OnlineUsers currentUsername={username} />
+		</div>
+	{/if}
 </div>
