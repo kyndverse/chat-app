@@ -11,10 +11,7 @@ This project is a modern desktop chat application featuring:
 ## Key Features
 
 - Real-time messaging
-- JWT authentication
-- PostgreSQL database
 - Room-based chat organization
-- Desktop application packaging with Tauri
 
 ## Project Structure
 
@@ -26,7 +23,7 @@ This project is a modern desktop chat application featuring:
 │   │   ├── domain/      # Domain models
 │   │   ├── delivery/    # HTTP layer
 │   │   ├── usecase/     # Business logic
-│   │   └── gateway/     # Infrastructure
+│   │   └── gateway/
 │   └── cmd/web/         # Entry point
 ├── web/                 # Frontend (Svelte + Tauri)
 ├── CLAUDE.md           # Project documentation
@@ -69,12 +66,10 @@ go build -o chat-api
 ```
 
 #### Development Setup
-```bash
-# Initialize database from migrations
-gorm reverse-migration -f db/migrations/init.sql
 
+```bash
 # Run database migrations
-gorm migrate -path db/migrations -database "postgres://username:password@localhost:5432/chat_app" up
+migrate -path db/migrations -database "postgres://username:password@localhost:5432/chat_app" up
 ```
 
 ### Frontend Development (Svelte)
@@ -99,17 +94,6 @@ bun run build
 cd web
 bun run tauri  # macOS/Windows/Linux packaging
 ```
-
-## Important Notes
-
-- **Database**: Ensure PostgreSQL is running and apply migrations before starting
-- **Development**: Start backend first, then frontend
-- **Tests**: Currently no tests exist (this is a gap to address)
-
-## Configuration
-
-- Database credentials are in `server_v2/config.json`
-- Frontend dependencies in `web/package.json`
 
 ## Future Improvements
 
